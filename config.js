@@ -4,7 +4,7 @@
  *  아래 API_URL 의 따옴표 안에 붙여넣으세요.
  * ============================================================ */
 window.APP_CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/여기에_배포_ID를_넣으세요/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyTUbsWes7Mxa99H3ScrPMxGCUonVH2hE2TpsydeNRGiw0A96Pdt9IxJ1CQVzsCPwE/exec',
   SCHOOL: '구지중학교',
   MAKER: '제작자 교육정보부 교사 황기모'
 };
