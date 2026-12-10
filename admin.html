@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교정 탐험 채집기 · 교사용 관리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+:root{--ink:#1f2a44;--ink2:#3b4766;--paper:#f5f3ee;--card:#fff;--line:#e2dccd;--gold:#e8a93a;--gold2:#f6d28b;--ok:#2e8b57;--bad:#c8463d;--mute:#7b8194;--blue:#2f5fa7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif;font-size:15px;line-height:1.55}
+button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:8px 14px;background:var(--ink);color:#fff;font-weight:700}
+button.sec{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+button.gold{background:var(--gold);color:var(--ink)}
+button.danger{background:var(--bad)}
+button.mini{padding:4px 9px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+input[type=checkbox]{width:auto}
+.hidden{display:none!important}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header .logo{font-weight:900;font-size:18px}
+header .sp{flex:1}
+header button{background:rgba(255,255,255,.12)}
+header button.on{background:var(--gold);color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:18px}
+h1{font-size:24px;margin:4px 0 12px}
+h2{font-size:19px;margin:0 0 10px}
+h3{font-size:16px;margin:14px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:12px 0;box-shadow:0 3px 12px rgba(31,42,68,.06)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+label.f{display:block;font-weight:700;margin:10px 0 4px;font-size:14px}
+.help{font-size:13px;color:var(--mute);margin-top:3px}
+.sw{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-weight:700}
+.sw input{margin-top:4px}
+.sw small{display:block;font-weight:400;color:var(--mute)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.tabs button{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:middle}
+th{background:#f3efe4;font-weight:700;position:sticky;top:0}
+td input,td select{padding:5px 7px}
+.scroll{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+.tile b{display:block;font-size:30px;font-weight:900}
+.tile span{color:var(--mute);font-size:13px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:#eee}
+.pill.ok{background:#d7efe0;color:var(--ok)}.pill.bad{background:#fde2d8;color:var(--bad)}.pill.gold{background:var(--gold2)}.pill.blue{background:#dce8fb;color:var(--blue)}
+.bar{height:10px;background:#eee6d4;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold)}
+.gcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.gcard h3{margin:0 0 4px}
+.zoneblk{border:1.5px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+.zonehd{display:grid;grid-template-columns:60px 110px 1fr 120px 100px auto;gap:8px;align-items:center;background:#f8f5ec;padding:10px}
+@media(max-width:760px){.zonehd{grid-template-columns:1fr 1fr}}
+.crow{display:grid;grid-template-columns:70px 120px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.crow .disp{font-weight:900;font-size:20px}
+@media(max-width:760px){.crow{grid-template-columns:auto 1fr}.crow>span:last-child{grid-column:1/-1}}
+.zlegend{display:grid;grid-template-columns:60px 110px 1fr 120px 100px auto;gap:8px;font-size:12px;color:var(--mute);padding:0 10px}
+@media(max-width:760px){.zlegend{display:none}}
+.crow .disp.hanja{font-family:'Noto Serif KR',serif}
+.crow img{height:42px;border-radius:6px}
+.warn{color:var(--bad);font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(20,26,43,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.mbox{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:640px;max-height:92vh;overflow:auto}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw}
+.login{max-width:420px;margin:8vh auto}
+.code{font-family:ui-monospace,Consolas,monospace;background:#f3efe4;padding:2px 7px;border-radius:6px}
+.right{text-align:right}
+.mt{margin-top:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.foot{text-align:center;color:var(--mute);font-size:12px;margin:30px 0}
+tr.elig td{background:#fff8e6}
+tr.void td{opacity:.45;text-decoration:line-through}
+.critrow{display:grid;grid-template-columns:160px 1fr auto;gap:8px;margin:6px 0}
+</style>
+</head>
+<body>
+<header class="hidden" id="hd">
+  <span class="logo">🧭 교정 탐험 채집기 · 관리</span>
+  <span class="sp"></span>
+  <span id="who"></span>
+  <button id="nHome">게임 목록</button>
+  <button id="nRoster" class="adm">명렬</button>
+  <button id="nTeachers" class="adm">교사 관리</button>
+  <button id="nPw" class="tch">비밀번호 변경</button>
+  <button id="nOut">로그아웃</button>
+</header>
+<main id="main"></main>
+<div class="foot" id="foot"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+ *  교정 탐험 채집기 — 교사용 관리 화면
+ *  제작자 교육정보부 교사 황기모
+ * ===================================================================== */
+const CFG = window.APP_CONFIG || {};
+const API_URL = CFG.API_URL || '';
+const STUDENT_URL = new URL('index.html', location.href).href;
+const $ = s => document.querySelector(s);
+const main = $('#main');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const A = JSON.parse(sessionStorage.getItem('tc_admin') || 'null') || {};
+$('#foot').textContent = (CFG.SCHOOL || '') + ' · ' + (CFG.MAKER || '');
+
+/* ── 공통 도우미 ───────────────────────────────────────── */
+async function api(action, data = {}, quiet) {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action, auth: A.auth }, data)) });
+      const j = await r.json();
+      if (!j.ok) {
+        if (j.code === 'AUTH') { logout(); throw new Error(j.error); }
+        if (j.code === 'BUSY' && i < 2) { await sleep(2000); continue; }
+        const e = new Error(j.error); e.server = true; throw e;
+      }
+      return j.data;
+    } catch (e) {
+      if (e.server || i === 2) { if (!quiet) toast(e.message || '서버에 연결하지 못했습니다.'); throw e; }
+      await sleep(800 * (i + 1));
+    }
+  }
+}
+function toast(msg, ms = 2600) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="mbox">${html}</div>`; document.body.appendChild(m); return m; }
+function confirmBox(html, ok = '확인', danger) {
+  return new Promise(res => {
+    const m = modal(`${html}<div class="row mt" style="justify-content:flex-end"><button class="sec" data-v="0">취소</button><button class="${danger ? 'danger' : ''}" data-v="1">${ok}</button></div>`);
+    m.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { m.remove(); res(b.dataset.v === '1'); });
+  });
+}
+const fmtMs = ms => { if (!ms && ms !== 0) return ''; const s = Math.round(ms / 1000); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + '시간 ' : '') + m + '분 ' + String(x).padStart(2, '0') + '초'; };
+const fmtTime = ms => ms ? new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+const fmtDT = s => s ? s.replace('T', ' ') : '미정';
+const ago = ms => { if (!ms) return ''; const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? s + '초 전' : s < 3600 ? Math.floor(s / 60) + '분 전' : Math.floor(s / 3600) + '시간 전'; };
+const gameLink = gid => STUDENT_URL + '?g=' + encodeURIComponent(gid);
+function qrImg(text, px = 280) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return `<img src="${q.createDataURL(10, 2)}" style="width:${px}px;height:${px}px;image-rendering:pixelated" alt="QR">`; }
+function readFile(file, as) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; as === 'buf' ? r.readAsArrayBuffer(file) : r.readAsDataURL(file); }); }
+function pickFile(accept) { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); }); }
+async function readSheet(file, names) { // 엑셀/CSV → {시트이름: 2차원 배열}
+  const wb = XLSX.read(await readFile(file, 'buf'), { type: 'array' });
+  const out = {};
+  wb.SheetNames.forEach(n => out[n.trim()] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }));
+  out.__first = out[wb.SheetNames[0].trim()];
+  return out;
+}
+const dataRows = rows => (rows || []).slice(1).filter(r => r.some(v => String(v).trim() !== ''));
+function downloadXlsx(sheets, filename) {
+  const wb = XLSX.utils.book_new();
+  Object.keys(sheets).forEach(n => { const ws = XLSX.utils.aoa_to_sheet(sheets[n]); ws['!cols'] = (sheets[n][0] || []).map(() => ({ wch: 14 })); XLSX.utils.book_append_sheet(wb, ws, n.slice(0, 31)); });
+  XLSX.writeFile(wb, filename);
+}
+function printPage(title, body, css = '') {
+  const w = window.open('', '_blank');
+  if (!w) return toast('팝업이 차단되었습니다. 브라우저 주소창의 팝업 허용을 눌러 주세요.');
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>@page{size:A4;margin:12mm}body{font-family:'Noto Sans KR',sans-serif;color:#1f2a44;margin:0}
+  .pg{page-break-after:always;min-height:270mm;display:flex;flex-direction:column}.pg:last-child{page-break-after:auto}
+  h1{font-size:30px;margin:0 0 8px}.c{text-align:center}.mk{margin-top:auto;text-align:center;color:#888;font-size:11px}${css}</style></head>
+  <body>${body}<script>window.onload=()=>setTimeout(()=>window.print(),600)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ── 로그인 ─────────────────────────────────────────────── */
+function logout() { sessionStorage.removeItem('tc_admin'); Object.keys(A).forEach(k => delete A[k]); $('#hd').classList.add('hidden'); renderLogin(); }
+function setSession(d) { Object.assign(A, d); sessionStorage.setItem('tc_admin', JSON.stringify(A)); }
+
+function renderLogin() {
+  if (!API_URL || API_URL.includes('여기에')) { main.innerHTML = '<div class="box login"><h2>설정이 필요합니다</h2>config.js 파일에 서버 주소(API_URL)를 넣어 주세요.</div>'; return; }
+  main.innerHTML = `<div class="login">
+    <h1 style="text-align:center">🧭 교정 탐험 채집기</h1>
+    <div class="tabs"><button class="on" data-t="t">교사 로그인</button><button data-t="o">운영 교사(부스)</button></div>
+    <div class="box" id="lt">
+      <label class="f">이름</label><input id="lName" autocomplete="username">
+      <label class="f">비밀번호</label><input id="lPw" type="password" autocomplete="current-password">
+      <button class="mt" style="width:100%" id="lGo">로그인</button>
+      <div class="help mt">교사 계정은 관리자가 [교사 관리]에서 만들어 줍니다.</div>
+    </div>
+    <div class="box hidden" id="lo">
+      <label class="f">게임 코드</label><input id="oG" placeholder="예: gabc123">
+      <label class="f">운영 비밀번호</label><input id="oPw" type="password">
+      <button class="mt" style="width:100%" id="oGo">운영 화면 들어가기</button>
+      <div class="help mt">현황 확인과 기록 무효 처리, 공용 기기 관리만 할 수 있습니다.</div>
+    </div></div>`;
+  main.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+    main.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b));
+    $('#lt').classList.toggle('hidden', b.dataset.t !== 't'); $('#lo').classList.toggle('hidden', b.dataset.t !== 'o');
+  });
+  const go = async () => { try { setSession(await api('a_login', { name: $('#lName').value, pw: $('#lPw').value })); start(); } catch (e) {} };
+  $('#lGo').onclick = go; $('#lPw').onkeydown = e => e.key === 'Enter' && go();
+  $('#oGo').onclick = async () => { try { setSession(await api('a_opLogin', { gameId: $('#oG').value.trim(), pw: $('#oPw').value })); start(); } catch (e) {} };
+}
+
+async function start() {
+  if (!A.auth) return renderLogin();
+  $('#hd').classList.remove('hidden');
+  $('#who').textContent = A.name + (A.role === 'admin' ? ' (관리자)' : A.role === 'op' ? '' : ' 선생님');
+  document.querySelectorAll('.adm').forEach(b => b.classList.toggle('hidden', A.role !== 'admin'));
+  document.querySelectorAll('.tch').forEach(b => b.classList.toggle('hidden', A.role === 'op'));
+  $('#nHome').classList.toggle('hidden', A.role === 'op');
+  if (!A.scriptUrl) { try { const i = await api('a_info', {}, true); setSession({ scriptUrl: i.scriptUrl }); } catch (e) {} }
+  if (A.role === 'op') return renderOp();
+  renderHome();
+}
+$('#nHome').onclick = () => guard(renderHome);
+$('#nRoster').onclick = () => guard(renderRoster);
+$('#nTeachers').onclick = () => guard(renderTeachers);
+$('#nOut').onclick = () => guard(logout);
+$('#nPw').onclick = () => {
+  const m = modal(`<h2>비밀번호 변경</h2><label class="f">현재 비밀번호</label><input type="password" id="p1"><label class="f">새 비밀번호(8자 이상)</label><input type="password" id="p2">
+    <div class="row mt" style="justify-content:flex-end"><button class="sec" id="px">취소</button><button id="po">변경</button></div>`);
+  m.querySelector('#px').onclick = () => m.remove();
+  m.querySelector('#po').onclick = async () => { try { await api('a_changePw', { oldPw: m.querySelector('#p1').value, newPw: m.querySelector('#p2').value }); m.remove(); toast('비밀번호를 바꾸었습니다.'); } catch (e) {} };
+};
+
+/* 저장하지 않은 변경 경고 */
+let dirty = false, timer = null;
+function guard(fn) { if (dirty && !confirm('저장하지 않은 변경 사항이 있습니다. 그래도 이동할까요?')) return; dirty = false; clearInterval(timer); fn(); }
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* =====================================================================
+ *  게임 목록
+ * ===================================================================== */
+async function renderHome() {
+  clearInterval(timer);
+  main.innerHTML = '<div class="box">불러오는 중…</div>';
+  const d = await api('a_listGames');
+  const card = g => `<div class="gcard">
+      <div class="row"><span class="pill ${g.mode === 'class' ? 'blue' : 'gold'}">${g.mode === 'class' ? '수업' : '행사'}</span>
+      ${g.rehearsal ? '<span class="pill bad">시범 운영 중</span>' : ''}${g.open ? '' : '<span class="pill">닫힘</span>'}</div>
+      <h3>${esc(g.title)}</h3>
+      <div class="help">게임 코드 <span class="code">${g.gameId}</span>${A.role === 'admin' ? ' · ' + esc(g.owner) : ''}</div>
+      <div class="help">${fmtDT(g.start)} ~ ${fmtDT(g.end)}</div>
+      <div class="help">참여 ${g.joined}명 · 완주 ${g.done}명</div>
+      <div class="row mt"><button data-open="${g.gameId}">열기</button><button class="sec" data-copy="${g.gameId}">복제</button></div></div>`;
+  main.innerHTML = `
+    <div class="row"><h1 style="flex:1">게임 목록</h1><button class="gold" id="newG">＋ 새 게임 만들기</button></div>
+    <div class="grid">${d.mine.map(card).join('') || '<div class="box">아직 만든 게임이 없습니다. [새 게임 만들기]를 눌러 시작하세요.</div>'}</div>
+    ${d.others.length ? `<h2 class="mt">다른 선생님의 게임 <span class="help">(복제하여 내 게임으로 가져갈 수 있습니다. 작품·참가 기록은 복사되지 않습니다)</span></h2>
+      <div class="box"><table><tr><th>게임 이름</th><th>만든 교사</th><th>유형</th><th></th></tr>
+      ${d.others.map(g => `<tr><td>${esc(g.title)}</td><td>${esc(g.owner)}</td><td>${g.mode === 'class' ? '수업' : '행사'}</td><td class="right"><button class="mini sec" data-copy="${g.gameId}">복제</button></td></tr>`).join('')}</table></div>` : ''}`;
+  $('#newG').onclick = () => openGame(null);
+  main.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openGame(b.dataset.open));
+  main.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    if (!await confirmBox('<h2>게임 복제</h2><p>설정·구역·카드를 복사해 내 게임으로 만듭니다. 작품과 참가 기록은 복사되지 않습니다.</p>', '복제')) return;
+    const r = await api('a_copyGame', { gameId: b.dataset.copy }); toast('복제했습니다.'); openGame(r.gameId);
+  });
+}
+
+/* =====================================================================
+ *  게임 편집기
+ * ===================================================================== */
+const G = { data: null, tab: 'set' };
+const DEF = {
+  start: '', end: '', open: true, rehearsal: false, siteCode: true, scatter: true, rosterCheck: true, prizeCount: 30, minViewSec: 30, evalCap: true, evalCapSec: 180,
+  criteria: [{ name: '창의성', desc: '새롭고 독창적인 아이디어가 담겨 있나요?' }, { name: '유용성', desc: '공부나 학교생활에 실제로 도움이 되나요?' }, { name: '완성도', desc: '오류 없이 잘 작동하고, 보기 좋고 쓰기 편한가요?' }],
+  survey: ['오늘 활동은 즐거웠나요?', '친구들의 작품을 보며 새롭게 배운 점이 있었나요?'],
+  privacy: '수집 항목: 학년, 반, 번호, 이름\n수집 목적: 활동 참여 확인, 기록 관리, 시상\n보유 기간: 활동 종료 후 30일 이내 파기', notice: ''
+};
+async function openGame(gid, tab) {
+  clearInterval(timer); dirty = false;
+  if (!gid) { G.data = { game: { gameId: '', title: '', mode: 'event', settings: JSON.parse(JSON.stringify(DEF)), hasOpPw: false }, zones: [], cards: [], works: [] }; G.tab = 'set'; return renderGame(); }
+  main.innerHTML = '<div class="box">불러오는 중…</div>';
+  G.data = await api('a_getGame', { gameId: gid });
+  G.tab = tab || G.tab || 'set';
+  renderGame();
+}
+function renderGame() {
+  const g = G.data.game, isNew = !g.gameId;
+  const tabs = [['set', '① 기본 설정'], ['zc', '② 구역·카드'], ['works', '③ 작품'], ['print', '④ 인쇄물'], ['dash', '⑤ 현황판'], ['res', '⑥ 결과·시상'], ['stat', '⑦ 통계'], ['data', '⑧ 시범·데이터']];
+  main.innerHTML = `
+    <div class="row"><h1 style="flex:1">${isNew ? '새 게임 만들기' : esc(g.title)}</h1>
+      ${isNew ? '' : `<span class="help">게임 코드 <span class="code">${g.gameId}</span></span>`}</div>
+    ${isNew ? '' : `<div class="tabs">${tabs.map(t => `<button data-tab="${t[0]}" class="${G.tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`}
+    <div id="tab"></div>`;
+  main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => guard(() => { G.tab = b.dataset.tab; renderGame(); }));
+  clearInterval(timer);
+  ({ set: tabSettings, zc: tabZC, works: tabWorks, print: tabPrint, dash: tabDash, res: tabResults, stat: tabStats, data: tabData })[isNew ? 'set' : G.tab]();
+}
+
+/* ── ① 기본 설정 ─────────────────────────────────────────── */
+function tabSettings() {
+  const g = G.data.game, s = Object.assign(JSON.parse(JSON.stringify(DEF)), g.settings);
+  const chk = (id, v, t, h) => `<label class="sw"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${t}<small>${h || ''}</small></span></label>`;
+  $('#tab').innerHTML = `
+    ${g.gameId ? `<div class="box"><h2>학생 참여 링크</h2><div class="row"><input readonly value="${esc(gameLink(g.gameId))}" id="lnk" style="flex:1"><button class="sec" id="cpy">복사</button></div>
+      <div class="help">QR 포스터는 [④ 인쇄물]에서 출력할 수 있습니다.</div></div>` : ''}
+    <div class="box"><h2>기본 정보</h2>
+      <div class="g2"><div><label class="f">게임 이름</label><input id="sTitle" value="${esc(g.title)}" placeholder="예: 2026 구지 축제 교정 탐험"></div>
+      <div><label class="f">활동 유형</label><select id="sMode"><option value="event">학교 행사(여러 층·구역 이동)</option><option value="class">수업(교실 안)</option></select></div></div>
+      <div class="g2"><div><label class="f">시작 날짜·시각</label><input type="datetime-local" id="sStart" value="${s.start}"></div>
+      <div><label class="f">종료 날짜·시각</label><input type="datetime-local" id="sEnd" value="${s.end}"></div></div>
+      <div class="help">비워 두면 기간 제한 없이 '참여 열기' 상태에서 언제든 참여할 수 있습니다. 종료 후에는 새 입장이 막히고, 진행 중이던 학생의 완주는 '마감 후'로 따로 표시됩니다.</div>
+      <label class="f">학생 첫 화면 안내 문구(선택)</label><textarea id="sNotice" rows="2">${esc(s.notice)}</textarea>
+    </div>
+    <div class="box"><h2>운영 방식</h2>
+      ${chk('sOpen', s.open, '참여 열기', '끄면 기간 안이라도 학생이 입장할 수 없습니다.')}
+      ${chk('sReh', s.rehearsal, '시범 운영 모드', '켜 두면 기간과 관계없이 참여할 수 있고, 기록은 [⑧ 시범·데이터]에서 한꺼번에 지울 수 있습니다. 본 행사 전에 반드시 끄세요.')}
+      ${chk('sCode', s.siteCode, '현장 확인 코드 사용', '구역에 들어갈 때 그 장소에 붙여 둔 코드를 입력해야 합니다.')}
+      ${chk('sScatter', s.scatter, '혼잡 분산(학생마다 추천 순서 다르게)', '구역·작품 방문 순서를 학생마다 다르게 보여 줍니다.')}
+      ${chk('sRoster', s.rosterCheck, '명렬 확인', '등록된 명렬과 학년·반·번호·이름이 일치해야 입장할 수 있습니다(명렬이 비어 있으면 확인하지 않음).')}
+      <div class="g3"><div><label class="f">상품 인원(명)</label><input type="number" min="0" id="sPrize" value="${s.prizeCount}"></div>
+      <div><label class="f">작품 최소 체험 시간(초)</label><input type="number" min="0" id="sMin" value="${s.minViewSec}"></div>
+      <div><label class="f">작품당 시간 제외 상한(초)</label><input type="number" min="0" id="sCapS" value="${s.evalCapSec}"></div></div>
+      ${chk('sCap', s.evalCap, '작품당 시간 제외 상한 사용', '켜면 작품 하나에서 상한을 넘긴 시간은 총 시간에 더해집니다. 끄면 평가 시간 전부를 뺍니다.')}
+    </div>
+    <div class="box"><h2>작품 평가 항목</h2><div class="help">각 항목은 별 1~5개로 평가합니다. 최대 6개.</div>
+      <div id="crit"></div><button class="sec mini mt" id="addCrit">＋ 항목 추가</button></div>
+    <div class="box"><h2>완주 후 만족도(선택 응답)</h2><div class="help">😞~😄 5단계로 응답합니다. 비우면 묻지 않습니다. 최대 3문항.</div>
+      ${[0, 1, 2].map(i => `<input class="mt sv" value="${esc(s.survey[i] || '')}" placeholder="문항 ${i + 1}">`).join('')}</div>
+    <div class="box"><h2>개인정보 수집·이용 안내</h2><textarea id="sPriv" rows="3">${esc(s.privacy)}</textarea></div>
+    <div class="box"><h2>운영 비밀번호</h2>
+      <div class="help">부스 담당 교사가 [운영 교사] 로그인과 공용 기기 등록에 씁니다. ${g.hasOpPw ? '<b>현재 설정되어 있습니다.</b> 바꿀 때만 입력하세요.' : '<span class="warn">아직 설정되지 않았습니다.</span>'}</div>
+      <input type="text" id="sOp" placeholder="4자 이상" autocomplete="off"></div>
+    <button class="gold" id="sSave" style="padding:12px 30px;font-size:17px">저장</button>`;
+  $('#sMode').value = g.mode;
+  const crit = s.criteria.slice();
+  const drawCrit = () => {
+    $('#crit').innerHTML = crit.map((c, i) => `<div class="critrow"><input data-cn="${i}" value="${esc(c.name)}" placeholder="항목 이름"><input data-cd="${i}" value="${esc(c.desc)}" placeholder="학생에게 보여 줄 설명"><button class="mini sec" data-cx="${i}">삭제</button></div>`).join('');
+    $('#crit').querySelectorAll('[data-cn]').forEach(x => x.oninput = () => { crit[+x.dataset.cn].name = x.value; dirty = true; });
+    $('#crit').querySelectorAll('[data-cd]').forEach(x => x.oninput = () => { crit[+x.dataset.cd].desc = x.value; dirty = true; });
+    $('#crit').querySelectorAll('[data-cx]').forEach(x => x.onclick = () => { crit.splice(+x.dataset.cx, 1); drawCrit(); dirty = true; });
+  };
+  drawCrit();
+  $('#addCrit').onclick = () => { if (crit.length >= 6) return toast('최대 6개까지 넣을 수 있습니다.'); crit.push({ name: '', desc: '' }); drawCrit(); };
+  $('#tab').querySelectorAll('input,select,textarea').forEach(x => x.addEventListener('input', () => dirty = true));
+  const cp = $('#cpy'); if (cp) cp.onclick = () => { navigator.clipboard.writeText($('#lnk').value); toast('복사했습니다.'); };
+  $('#sSave').onclick = async () => {
+    const settings = {
+      start: $('#sStart').value, end: $('#sEnd').value, notice: $('#sNotice').value, open: $('#sOpen').checked, rehearsal: $('#sReh').checked,
+      siteCode: $('#sCode').checked, scatter: $('#sScatter').checked, rosterCheck: $('#sRoster').checked,
+      prizeCount: +$('#sPrize').value || 0, minViewSec: +$('#sMin').value || 0, evalCap: $('#sCap').checked, evalCapSec: +$('#sCapS').value || 0,
+      criteria: crit.filter(c => c.name.trim()), survey: [...document.querySelectorAll('.sv')].map(x => x.value.trim()).filter(Boolean), privacy: $('#sPriv').value
+    };
+    try {
+      const r = await api('a_saveGame', { game: { gameId: g.gameId, title: $('#sTitle').value, mode: $('#sMode').value, settings }, opPw: $('#sOp').value });
+      dirty = false; toast('저장했습니다.');
+      openGame(r.gameId, g.gameId ? 'set' : 'zc');
+    } catch (e) {}
+  };
+}
+
+/* ── ② 구역·카드 ─────────────────────────────────────────── */
+const TYPE_KO = { hanja: '한자', hangul: '한글', image: '이미지' };
+const TYPE_EN = { '한자': 'hanja', '한글': 'hangul', '이미지': 'image', hanja: 'hanja', hangul: 'hangul', image: 'image' };
+let ZC = null;
+function tabZC() {
+  ZC = { zones: JSON.parse(JSON.stringify(G.data.zones)), cards: JSON.parse(JSON.stringify(G.data.cards)) };
+  drawZC();
+}
+function drawZC() {
+  const s = G.data.game.settings;
+  const z = ZC.zones.slice().sort((a, b) => a.order - b.order);
+  $('#tab').innerHTML = `
+    <div class="box"><div class="row"><h2 style="flex:1">구역과 카드</h2>
+      <button class="sec" id="zImp">엑셀로 일괄 등록</button><button class="sec" id="zAdd">＋ 구역 추가</button><button class="gold" id="zSave">저장</button></div>
+      <div class="help">구역마다 숨길 카드를 등록합니다. '학생당 출제 수'를 카드 수보다 적게 하면 학생마다 다른 카드가 무작위로 나옵니다(비우면 전부 출제).
+      ${s.siteCode ? '현장 확인 코드는 그 장소에 붙여 둘 숫자입니다(비우면 코드 없이 입장).' : '현재 현장 확인 코드를 쓰지 않도록 설정되어 있습니다.'}<br>
+      카드 배치 권고: <b>계단·출입문·좁은 통로 앞은 피하고</b>, 학생이 멈춰 서서 둘러볼 수 있는 넓은 곳을 구역으로 정하세요.</div></div>
+    ${z.length ? '<div class="zlegend"><span>순서</span><span>층</span><span>구역 이름</span><span>확인 코드</span><span>학생당 출제 수</span><span></span></div>' : ''}
+    ${z.map(zone => {
+      const cs = ZC.cards.filter(c => c.zoneId === zone.zoneId);
+      return `<div class="zoneblk">
+        <div class="zonehd">
+          <input type="number" value="${zone.order}" data-zo="${zone.zoneId}" title="순서">
+          <input value="${esc(zone.floor)}" data-zf="${zone.zoneId}" placeholder="층(예: 2층)">
+          <input value="${esc(zone.name)}" data-zn="${zone.zoneId}" placeholder="구역 이름(예: 과학실 앞 복도)">
+          <input value="${esc(zone.siteCode)}" data-zc="${zone.zoneId}" placeholder="확인 코드" ${s.siteCode ? '' : 'disabled'}>
+          <input type="number" min="0" value="${zone.pick || ''}" data-zp="${zone.zoneId}" placeholder="출제 수">
+          <span class="row"><button class="mini" data-cadd="${zone.zoneId}">＋ 카드</button><button class="mini danger" data-zdel="${zone.zoneId}">구역 삭제</button></span>
+        </div>
+        ${cs.map(c => `<div class="crow">
+          <span class="pill">${TYPE_KO[c.type]}</span>
+          <span class="disp ${c.type}">${c.type === 'image' ? (c.imageId ? `<img src="https://lh3.googleusercontent.com/d/${c.imageId}=w200">` : '<span class="warn">이미지 없음</span>') : esc(c.display)}</span>
+          <span>${esc(c.question || (c.type === 'hanja' ? '이 한자의 뜻과 음은?' : '무엇일까요?'))}</span>
+          <span><b>정답</b> ${esc(c.answers)}${c.qtype === 'choice' ? ' <span class="pill blue">객관식</span>' : ''}</span>
+          <span class="row"><button class="mini sec" data-cedit="${c.cardId}">수정</button><button class="mini danger" data-cdel="${c.cardId}">삭제</button></span></div>`).join('') || '<div class="crow help">카드가 없습니다.</div>'}
+      </div>`;
+    }).join('') || '<div class="box">구역이 없습니다. [구역 추가] 또는 [엑셀로 일괄 등록]을 눌러 시작하세요.</div>'}`;
+  const bindZ = (attr, key, num) => $('#tab').querySelectorAll(`[data-${attr}]`).forEach(x => x.oninput = () => { const zz = ZC.zones.find(q => q.zoneId === x.dataset[attr]); zz[key] = num ? (+x.value || '') : x.value; dirty = true; });
+  bindZ('zo', 'order', 1); bindZ('zf', 'floor'); bindZ('zn', 'name'); bindZ('zc', 'siteCode'); bindZ('zp', 'pick', 1);
+  $('#zAdd').onclick = () => { const id = 'z' + Math.random().toString(36).slice(2, 8); ZC.zones.push({ zoneId: id, order: ZC.zones.length + 1, floor: '', name: '', siteCode: String(Math.floor(1000 + Math.random() * 9000)), pick: '' }); dirty = true; drawZC(); };
+  $('#tab').querySelectorAll('[data-zdel]').forEach(b => b.onclick = async () => {
+    if (!await confirmBox('<h2>구역 삭제</h2><p>이 구역과 구역 안의 카드를 모두 지웁니다. (저장해야 반영)</p>', '삭제', true)) return;
+    ZC.zones = ZC.zones.filter(z => z.zoneId !== b.dataset.zdel); ZC.cards = ZC.cards.filter(c => c.zoneId !== b.dataset.zdel); dirty = true; drawZC();
+  });
+  $('#tab').querySelectorAll('[data-cadd]').forEach(b => b.onclick = () => editCard({ zoneId: b.dataset.cadd, type: 'hanja', qtype: 'short' }));
+  $('#tab').querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => editCard(ZC.cards.find(c => c.cardId === b.dataset.cedit)));
+  $('#tab').querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { ZC.cards = ZC.cards.filter(c => c.cardId !== b.dataset.cdel); dirty = true; drawZC(); });
+  $('#zImp').onclick = importZC;
+  $('#zSave').onclick = async () => {
+    const noImg = ZC.cards.filter(c => c.type === 'image' && !c.imageId).length;
+    if (noImg && !await confirmBox(`<h2>확인</h2><p>이미지가 없는 이미지 카드가 ${noImg}개 있습니다. 학생 화면에 그림이 나오지 않습니다. 그래도 저장할까요?</p>`, '저장')) return;
+    try { const r = await api('a_saveZonesCards', { gameId: G.data.game.gameId, zones: ZC.zones, cards: ZC.cards }); dirty = false; toast(`저장했습니다. (구역 ${r.zones}개, 카드 ${r.cards}개)`); openGame(G.data.game.gameId, 'zc'); } catch (e) {}
+  };
+}
+
+function editCard(c0) {
+  const c = Object.assign({ cardId: '', display: '', imageId: '', question: '', answers: '', choices: '', hint: '', tts: '' }, c0);
+  const isNew = !c.cardId;
+  const m = modal(`<h2>${isNew ? '카드 추가' : '카드 수정'}</h2>
+    <div class="g2"><div><label class="f">종류</label><select id="eT"><option value="hanja">한자</option><option value="hangul">한글</option><option value="image">이미지</option></select></div>
+    <div><label class="f">문제 유형</label><select id="eQ"><option value="short">주관식(직접 입력)</option><option value="choice">객관식(고르기)</option></select></div></div>
+    <label class="f" id="eDL">표시 내용</label><input id="eD" value="${esc(c.display)}">
+    <div id="eImg" class="mt"></div>
+    <label class="f">질문</label><input id="eQs" value="${esc(c.question)}" placeholder="비우면 한자: '이 한자의 뜻과 음은 무엇일까요?' / 그 밖: '무엇일까요?'">
+    <label class="f">정답</label><input id="eA" value="${esc(c.answers)}" placeholder="여러 개 허용 시 | 로 구분 (예: 배울 학|학)">
+    <div class="help">띄어쓰기·문장부호·대소문자는 무시하고 채점합니다.</div>
+    <div id="eCW"><label class="f">선지</label><input id="eC" value="${esc(c.choices)}" placeholder="| 로 구분 (예: 배울 학|글월 문|날 일|달 월)"><div class="help">정답과 똑같은 선지가 하나 있어야 합니다. 선지 순서는 학생마다 섞여 나옵니다.</div></div>
+    <label class="f">힌트(선택)</label><input id="eH" value="${esc(c.hint)}" placeholder="힌트를 보면 10초 동안 답을 입력할 수 없습니다">
+    <label class="f">소리로 읽어 줄 말(선택)</label><input id="eS" value="${esc(c.tts)}" placeholder="비우면 표시 내용을 읽어 줍니다 (예: 배울 학)">
+    <div class="row mt" style="justify-content:flex-end"><button class="sec" id="eX">취소</button><button id="eO">확인</button></div>`);
+  const q = s => m.querySelector(s);
+  q('#eT').value = c.type; q('#eQ').value = c.qtype;
+  const sync = () => {
+    const img = q('#eT').value === 'image';
+    q('#eDL').textContent = img ? '이미지 설명(학생에게는 보이지 않음, 도감·통계용)' : '표시 내용';
+    q('#eImg').innerHTML = img ? `<div class="row">${c.imageId ? `<img src="https://lh3.googleusercontent.com/d/${c.imageId}=w300" style="height:90px;border-radius:8px">` : '<span class="warn">이미지를 올려 주세요</span>'}<button class="sec mini" id="eUp">이미지 올리기</button></div><div class="help">사진은 자동으로 줄여서 저장합니다(가로 최대 800px).</div>` : '';
+    q('#eCW').classList.toggle('hidden', q('#eQ').value !== 'choice');
+    const up = q('#eUp'); if (up) up.onclick = async () => {
+      const f = await pickFile('image/*'); if (!f) return;
+      up.disabled = true; up.textContent = '올리는 중…';
+      try { const dataUrl = await shrinkImage(f, 800); const r = await api('a_uploadImage', { gameId: G.data.game.gameId, dataUrl }); c.imageId = r.fileId; sync(); }
+      catch (e) { up.disabled = false; up.textContent = '이미지 올리기'; }
+    };
+  };
+  q('#eT').onchange = sync; q('#eQ').onchange = sync; sync();
+  q('#eX').onclick = () => m.remove();
+  q('#eO').onclick = () => {
+    Object.assign(c, { type: q('#eT').value, qtype: q('#eQ').value, display: q('#eD').value.trim(), question: q('#eQs').value.trim(), answers: q('#eA').value.trim(), choices: q('#eC').value.trim(), hint: q('#eH').value.trim(), tts: q('#eS').value.trim() });
+    if (!c.answers) return toast('정답을 입력해 주세요.');
+    if (c.type !== 'image' && !c.display) return toast('표시 내용을 입력해 주세요.');
+    if (c.qtype === 'choice') {
+      const n = x => x.normalize('NFC').toLowerCase().replace(/[\s.,·~!?'"“”‘’()\[\]{}\-_\/\\:;…「」『』<>《》〈〉]/g, '');
+      const ch = c.choices.split('|').map(x => n(x.trim())).filter(Boolean);
+      if (ch.length < 2) return toast('선지를 2개 이상 입력해 주세요.');
+      if (!c.answers.split('|').some(a => ch.includes(n(a.trim())))) return toast('정답이 선지 안에 없습니다.');
+    }
+    if (isNew) { c.cardId = 'c' + Math.random().toString(36).slice(2, 10); ZC.cards.push(c); }
+    else Object.assign(ZC.cards.find(x => x.cardId === c.cardId), c);
+    dirty = true; m.remove(); drawZC();
+  };
+}
+
+function shrinkImage(file, max) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(img.src); res(cv.toDataURL('image/jpeg', .82));
+    };
+    img.onerror = () => rej(new Error('이미지를 읽을 수 없습니다.'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function importZC() {
+  const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
+  let sh; try { sh = await readSheet(f); } catch (e) { return toast('파일을 읽지 못했습니다.'); }
+  const zr = dataRows(sh['구역']), cr = dataRows(sh['카드']);
+  if (!zr.length && !cr.length) return toast("'구역', '카드' 시트를 찾지 못했습니다. 제공된 양식을 사용해 주세요.");
+  const zones = zr.map(r => ({ zoneId: 'z' + Math.random().toString(36).slice(2, 8), order: +r[0] || 0, floor: String(r[1]).trim(), name: String(r[2]).trim(), siteCode: String(r[3]).trim(), pick: +r[4] || '' }));
+  const byNo = {}; zones.forEach(z => byNo[z.order] = z.zoneId);
+  const errs = [];
+  const cards = cr.map((r, i) => {
+    const zid = byNo[+r[0]];
+    if (!zid) errs.push(`카드 ${i + 2}행: 구역번호 ${r[0]}에 해당하는 구역이 없습니다.`);
+    return { cardId: 'c' + Math.random().toString(36).slice(2, 10), zoneId: zid, type: TYPE_EN[String(r[1]).trim()] || 'hangul', display: String(r[2]).trim(), imageId: '',
+      qtype: /객관/.test(r[3]) ? 'choice' : 'short', question: String(r[4]).trim(), answers: String(r[5]).trim(), choices: String(r[6]).trim(), hint: String(r[7]).trim(), tts: String(r[8]).trim() };
+  });
+  if (errs.length) return modal(`<h2>확인이 필요합니다</h2><div class="warn">${errs.slice(0, 15).map(esc).join('<br>')}</div><button class="mt" onclick="this.closest('.modal').remove()">닫기</button>`);
+  const mode = await confirmBox(`<h2>엑셀 일괄 등록</h2><p>구역 ${zones.length}개, 카드 ${cards.length}개를 읽었습니다.<br><b>현재 등록된 구역·카드를 모두 지우고</b> 이 내용으로 바꿉니다.</p><p class="help">이미지 카드는 등록 후 [수정]에서 이미지를 올려 주세요. 반영하려면 [저장]을 눌러야 합니다.</p>`, '바꾸기');
+  if (!mode) return;
+  ZC.zones = zones; ZC.cards = cards; dirty = true; drawZC();
+}
+
+/* ── ③ 작품 ──────────────────────────────────────────────── */
+let WK = null;
+function tabWorks() { WK = JSON.parse(JSON.stringify(G.data.works)); drawWorks(); }
+function drawWorks(check) {
+  $('#tab').innerHTML = `
+    <div class="box"><div class="row"><h2 style="flex:1">바이브코딩 작품 <span class="pill">${WK.length}편</span></h2>
+      <button class="sec" id="wImp">엑셀로 일괄 등록</button><button class="sec" id="wChk">링크 일괄 점검</button><button class="sec" id="wAdd">＋ 작품 추가</button><button class="gold" id="wSave">저장</button></div>
+      <div class="help">이 정보는 <b>게임을 만든 교사(와 관리자)만</b> 볼 수 있습니다. 학생에게는 '작품 1', '작품 2'처럼 번호만 보입니다.<br>
+      제작자는 <b>학년-반-번호</b>로 적고 여러 명이면 쉼표로 구분합니다(예: 3-2-15, 3-2-16). 제작자 본인은 자기 작품을 평가하지 않습니다.<br>
+      작품 형식: <b>링크</b>(웹 주소) / <b>파일</b>(HTML 파일은 그대로 실행, PDF·이미지는 미리보기로 열림)</div></div>
+    <div class="box scroll" style="padding:0"><table>
+      <tr><th style="width:70px">번호</th><th>작품명</th><th style="width:170px">제작자</th><th style="width:90px">형식</th><th>링크 / 파일</th><th style="width:140px">점검</th><th style="width:60px"></th></tr>
+      ${WK.map((w, i) => `<tr>
+        <td><input type="number" value="${w.workNo}" data-k="workNo" data-i="${i}"></td>
+        <td><input value="${esc(w.title)}" data-k="title" data-i="${i}"></td>
+        <td><input value="${esc(w.makers)}" data-k="makers" data-i="${i}" placeholder="3-2-15, 3-2-16"></td>
+        <td><select data-k="kind" data-i="${i}"><option value="link">링크</option><option value="file" ${w.kind !== 'link' ? 'selected' : ''}>파일</option></select></td>
+        <td>${w.kind === 'link' ? `<input value="${esc(w.url)}" data-k="url" data-i="${i}" placeholder="https://">`
+          : `<span class="row">${w.fileId ? `<span class="pill ok">${w.kind === 'html' ? 'HTML' : '파일'} 올림</span>` : '<span class="warn">파일 없음</span>'}<button class="mini sec" data-up="${i}">파일 올리기</button></span>`}</td>
+        <td>${check && check[w.workNo] ? `<span class="pill ${check[w.workNo].ok ? 'ok' : 'bad'}">${esc(check[w.workNo].note)}</span>` : ''}</td>
+        <td><button class="mini danger" data-del="${i}">삭제</button></td></tr>`).join('') || '<tr><td colspan="7" class="help">등록된 작품이 없습니다.</td></tr>'}
+    </table></div>`;
+  $('#tab').querySelectorAll('[data-k]').forEach(x => x.oninput = x.onchange = () => {
+    const w = WK[+x.dataset.i], k = x.dataset.k;
+    if (k === 'kind') { w.kind = x.value === 'link' ? 'link' : (w.kind === 'html' ? 'html' : 'file'); dirty = true; return drawWorks(check); }
+    w[k] = k === 'workNo' ? (+x.value || '') : x.value; dirty = true;
+  });
+  $('#tab').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { WK.splice(+b.dataset.del, 1); dirty = true; drawWorks(check); });
+  $('#tab').querySelectorAll('[data-up]').forEach(b => b.onclick = async () => {
+    const f = await pickFile('.html,.htm,.pdf,image/*'); if (!f) return;
+    if (f.size > 20 * 1024 * 1024) return toast('20MB 이하의 파일만 올릴 수 있습니다.');
+    b.disabled = true; b.textContent = '올리는 중…';
+    try {
+      const b64 = String(await readFile(f)).split(',')[1];
+      const r = await api('a_uploadWorkFile', { gameId: G.data.game.gameId, name: f.name, mime: f.type || (/\.html?$/i.test(f.name) ? 'text/html' : ''), b64 });
+      Object.assign(WK[+b.dataset.up], { fileId: r.fileId, kind: r.kind, url: '' }); dirty = true; drawWorks(check);
+    } catch (e) { b.disabled = false; b.textContent = '파일 올리기'; }
+  });
+  $('#wAdd').onclick = () => { WK.push({ workNo: (Math.max(0, ...WK.map(w => +w.workNo || 0)) + 1), title: '', makers: '', kind: 'link', url: '', fileId: '' }); dirty = true; drawWorks(check); };
+  $('#wImp').onclick = async () => {
+    const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
+    const sh = await readSheet(f); const rows = dataRows(sh['작품'] || sh.__first);
+    if (!rows.length) return toast("'작품' 시트를 찾지 못했습니다.");
+    if (!await confirmBox(`<h2>작품 일괄 등록</h2><p>작품 ${rows.length}편을 읽었습니다. 현재 목록을 바꿉니다.<br>파일로 낼 작품은 등록 후 [파일 올리기]를 눌러 주세요.</p>`, '바꾸기')) return;
+    WK = rows.map(r => { const url = String(r[3]).trim(); return { workNo: +r[0] || '', title: String(r[1]).trim(), makers: String(r[2]).trim(), kind: /^https?:/i.test(url) ? 'link' : 'file', url: /^https?:/i.test(url) ? url : '', fileId: '' }; });
+    dirty = true; drawWorks();
+  };
+  $('#wChk').onclick = async () => {
+    if (dirty) return toast('먼저 [저장]을 눌러 주세요.');
+    toast('점검 중입니다…');
+    const r = await api('a_checkLinks', { gameId: G.data.game.gameId }); const m = {}; r.forEach(x => m[x.workNo] = x); drawWorks(m);
+    const bad = r.filter(x => !x.ok).length; toast(bad ? `확인이 필요한 작품이 ${bad}편 있습니다. 학교 와이파이에서 직접 열어 보세요.` : '모든 작품이 정상입니다.', 4000);
+  };
+  $('#wSave').onclick = async () => {
+    try { const r = await api('a_saveWorks', { gameId: G.data.game.gameId, works: WK }); dirty = false; toast(`저장했습니다. (${r.count}편)`); openGame(G.data.game.gameId, 'works'); } catch (e) {}
+  };
+}
+
+/* ── ④ 인쇄물 ────────────────────────────────────────────── */
+function tabPrint() {
+  const g = G.data.game, s = g.settings;
+  const zones = G.data.zones.filter(z => z.siteCode);
+  $('#tab').innerHTML = `<div class="grid">
+    <div class="gcard"><h3>📱 학생 참여 QR 포스터</h3><div class="help">현관·교실 게시용. 활동 링크 QR과 참여 방법을 담습니다.</div><button class="mt" id="p1">출력</button></div>
+    <div class="gcard"><h3>🔢 구역 확인 코드 안내판</h3><div class="help">구역마다 A4 1장. ${s.siteCode ? `코드가 있는 구역 ${zones.length}곳` : '<span class="warn">현장 확인 코드를 쓰지 않도록 설정되어 있습니다.</span>'}</div><button class="mt" id="p2" ${s.siteCode && zones.length ? '' : 'disabled'}>출력</button></div>
+    <div class="gcard"><h3>🖥️ 작품 QR 포스터</h3><div class="help">'작품 번호'와 QR만 표시합니다. 작품 ${G.data.works.length}편</div>
+      <div class="row mt"><select id="pLay" style="width:auto"><option value="1">1장에 1개</option><option value="2">1장에 2개</option><option value="4">1장에 4개</option></select><button id="p3" ${G.data.works.length ? '' : 'disabled'}>출력</button></div></div>
+    <div class="gcard"><h3>📄 학생 안내문(1장)</h3><div class="help">조회·종례 시간에 화면에 띄우거나 배부할 참여 방법 안내</div><button class="mt" id="p4">출력</button></div>
+    <div class="gcard"><h3>🧑‍🏫 운영 교사 매뉴얼(1쪽)</h3><div class="help">부스 담당 교사용 돌발 상황 대처 안내</div><button class="mt" id="p5">출력</button></div>
+  </div>`;
+  const link = gameLink(g.gameId), period = `${fmtDT(s.start)} ~ ${fmtDT(s.end)}`, mk = `<div class="mk">${esc(CFG.SCHOOL || '')} · ${esc(CFG.MAKER || '')}</div>`;
+  $('#p1').onclick = () => printPage('참여 QR', `<div class="pg c"><div style="font-size:22px;color:#e8a93a;font-weight:900;margin-top:10mm">🧭 교정 탐험 채집기</div><h1 style="font-size:40px">${esc(g.title)}</h1>
+    <div style="font-size:18px">${period}</div><div style="margin:12mm 0">${qrImg(link, 340)}</div>
+    <div style="font-size:22px;font-weight:900">휴대폰 카메라로 QR 코드를 찍어 참여하세요</div>
+    <div style="font-size:16px;margin-top:8mm;line-height:1.9">1인 1회 · 한 기기로 한 명만 · 걸으면서 화면 보지 않기<br>카카오톡으로 열렸다면 크롬이나 사파리로 다시 열어 주세요</div>
+    <div style="font-size:12px;color:#888;margin-top:6mm;word-break:break-all">${esc(link)}</div>${mk}</div>`);
+  $('#p2').onclick = () => printPage('구역 확인 코드', zones.sort((a, b) => a.order - b.order).map(z => `<div class="pg c"><div style="font-size:20px;color:#e8a93a;font-weight:900;margin-top:20mm">${esc(g.title)}</div>
+    <div style="font-size:30px;font-weight:900;margin-top:12mm">${esc(z.floor)}</div><div style="font-size:54px;font-weight:900;line-height:1.2">${esc(z.name)}</div>
+    <div style="font-size:22px;margin-top:20mm">현장 확인 코드</div><div style="font-size:150px;font-weight:900;letter-spacing:18px;line-height:1.1">${esc(z.siteCode)}</div>
+    <div style="font-size:18px;margin-top:10mm">이 구역에 들어갈 때 앱에 위 코드를 입력하세요.<br>🚶 멈춰 서서 주변을 둘러보세요.</div>${mk}</div>`).join(''));
+  $('#p3').onclick = () => {
+    const per = +$('#pLay').value, px = per === 1 ? 360 : per === 2 ? 250 : 190, fs = per === 1 ? 80 : per === 2 ? 52 : 38;
+    const items = G.data.works.slice().sort((a, b) => a.workNo - b.workNo).map(w => `<div class="it"><div style="font-size:${fs}px;font-weight:900">작품 ${w.workNo}</div>${qrImg(link + '&w=' + encodeURIComponent(w.token), px)}<div style="font-size:${per === 4 ? 13 : 17}px;font-weight:700">채집기 앱의 [📷 작품 QR 찍기]로 찍어 주세요</div></div>`);
+    const pages = []; for (let i = 0; i < items.length; i += per) pages.push(`<div class="pg"><div class="wrap w${per}">${items.slice(i, i + per).join('')}</div>${mk}</div>`);
+    printPage('작품 QR', pages.join(''), `.wrap{display:grid;gap:8mm;flex:1}.w1{grid-template-columns:1fr}.w2{grid-template-rows:1fr 1fr}.w4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+      .it{border:2px dashed #ccc;border-radius:6mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4mm;padding:4mm}`);
+  };
+  $('#p4').onclick = () => printPage('학생 안내문', `<div class="pg"><div style="color:#e8a93a;font-weight:900">🧭 교정 탐험 채집기</div><h1>${esc(g.title)}</h1><div>${period}</div>
+    <div style="display:flex;gap:10mm;align-items:flex-start;margin-top:8mm"><div style="flex:1;font-size:16px;line-height:1.75">
+    <h2 style="font-size:20px">참여 방법</h2><ol style="padding-left:20px;margin:0">
+      <li><b>QR 코드</b>를 휴대폰 카메라로 찍습니다. (카카오톡에서 열렸다면 크롬·사파리로 다시 열기)</li>
+      <li><b>학년·반·번호·이름</b>을 입력하고 시작합니다.</li>
+      <li><b>탐험 구역</b>을 골라 그 장소로 이동합니다.${s.siteCode ? ' 그곳에 붙은 <b>현장 확인 코드</b>를 입력합니다.' : ''}</li>
+      <li>휴대폰을 들고 <b>멈춰 선 채로 천천히 몸을 돌리며</b> 숨은 카드를 찾습니다. 레이더의 노란 점이 방향을 알려 줍니다.</li>
+      <li>카드를 누르고 문제를 맞히면 <b>도감</b>에 모입니다. 틀리거나 힌트를 보면 10초 뒤에 다시 도전할 수 있습니다.</li>
+      ${G.data.works.length ? '<li>학교 곳곳의 <b>바이브코딩 작품 QR</b>을 앱의 [작품 QR 찍기]로 찍고, 작품을 체험한 뒤 항목별로 평가합니다. 작품 평가 시간은 기록에서 빠집니다. 본인 작품은 평가하지 않습니다.</li>' : ''}
+      <li>모든 미션을 마치면 <b>[기록 제출하기]</b>를 누릅니다.</li></ol></div>
+    <div class="c">${qrImg(link, 200)}<div style="font-size:12px">참여 QR</div></div></div>
+    <h2 style="font-size:20px;margin-top:8mm">꼭 지켜 주세요</h2>
+    <ul style="font-size:16px;line-height:1.8;padding-left:20px;margin:0">
+      <li><b>1인 1회</b>만 참여할 수 있고, <b>한 기기로는 한 명만</b> 참여할 수 있습니다.</li>
+      <li>다른 사람의 정보로 참여하면 <b>기록이 무효</b> 처리되며, 사용한 기기가 기록됩니다.</li>
+      <li>시작 전에 <b>충전 상태</b>를 확인하세요. 다른 기기로는 이어서 할 수 없습니다.</li>
+      <li>🚶 <b>걸으면서 화면을 보지 마세요.</b> 계단과 복도에서는 뛰지 말고, 멈춰 선 뒤 둘러보세요.</li>
+      <li>휴대폰이 없거나 문제가 생기면 <b>운영 부스</b>의 선생님께 알려 주세요.</li></ul>${mk}</div>`);
+  $('#p5').onclick = () => printPage('운영 교사 매뉴얼', `<div class="pg" style="font-size:13.5px;line-height:1.6"><h1 style="font-size:24px">운영 교사 매뉴얼 · ${esc(g.title)}</h1>
+    <div>기간: ${period} · 게임 코드 <b>${g.gameId}</b> · 운영 화면: 관리 페이지 → [운영 교사(부스)] 로그인 (운영 비밀번호는 담당 교사에게 확인)</div>
+    <table style="width:100%;border-collapse:collapse;margin-top:5mm" border="1" cellpadding="6">
+    <tr style="background:#f3efe4"><th style="width:30%">상황</th><th>대처</th></tr>
+    <tr><td>"이미 참여한 기록이 있습니다"(타인이 먼저 입장)</td><td>학생증·담임 확인 등으로 본인임을 확인 → 운영 화면 현황판에서 해당 학생 기록의 <b>[무효]</b> → 학생이 처음부터 다시 참여. 무효 기록의 기기 끝자리와 시각으로 장난친 학생을 확인할 수 있습니다.</td></tr>
+    <tr><td>"이 기기로 이미 다른 학생이 참여했습니다"</td><td>한 기기로는 한 명만 참여할 수 있습니다. 다른 학생의 기기로 장난을 친 경우, 그 기록을 무효로 해도 기기 제한은 풀리지 않으므로 공용 기기를 빌려줍니다.</td></tr>
+    <tr><td>휴대폰이 없거나 방전·고장</td><td>학교 태블릿을 <b>공용 기기</b>로 등록해 빌려줍니다(학생 첫 화면 아래 [공용 기기 등록] → 운영 비밀번호). 공용 기기는 완주 후 자동으로 다음 학생이 쓸 수 있습니다. 이미 시작한 학생은 원칙적으로 다른 기기로 이어 할 수 없습니다.</td></tr>
+    <tr><td>새로고침·뒤로 가기·앱 전환 후 처음 화면</td><td>같은 기기·같은 브라우저로 같은 링크를 다시 열면 진행 상태가 자동으로 복구됩니다. 시간은 계속 흐릅니다.</td></tr>
+    <tr><td>카메라가 안 켜짐</td><td>카카오톡 등 앱 안에서 열린 경우 크롬·사파리로 다시 열기. 브라우저 주소창의 카메라 권한을 '허용'으로 바꾸기. 그래도 안 되면 그림 배경으로 진행됩니다.</td></tr>
+    <tr><td>휴대폰을 돌려도 카드가 안 움직임</td><td>탐색 화면 오른쪽 위 <b>[화면 끌기]</b>를 눌러 손가락으로 끌어 둘러보게 합니다. 아이폰은 첫 화면의 '동작 및 방향' 권한을 허용해야 합니다.</td></tr>
+    <tr><td>현장 확인 코드를 모름</td><td>그 구역에 붙은 안내판을 보게 합니다. 코드를 알려 주지 마세요.</td></tr>
+    <tr><td>작품이 열리지 않음</td><td>와이파이 연결 확인 → [평가 취소] 후 다시 QR 찍기. 계속 안 되면 담당 교사에게 알리고 작품 번호를 메모합니다.</td></tr>
+    <tr><td>"기록 제출" 이 안 됨</td><td>와이파이가 잘 되는 곳으로 이동하면 자동으로 다시 시도됩니다. 화면을 닫지 않도록 안내합니다.</td></tr>
+    <tr><td>장난 평가·욕설</td><td>비속어는 자동으로 막힙니다. 모두 1점 등 의심 평가는 담당 교사가 결과 화면에서 집계 제외할 수 있습니다.</td></tr>
+    <tr><td>뛰거나 계단에서 화면을 보는 학생</td><td>즉시 멈추게 하고 안전 수칙을 다시 안내합니다. 앱도 빠르게 걸으면 경고를 띄웁니다.</td></tr>
+    <tr><td>순위·상품 문의</td><td>학생 화면에는 "기록되었습니다"만 표시됩니다. 결과는 행사 후 담당 교사가 안내한다고 답합니다.</td></tr>
+    </table>${mk}</div>`);
+}
+
+/* ── ⑤ 현황판 ────────────────────────────────────────────── */
+function tabDash() { drawDash($('#tab'), G.data.game.gameId, true); }
+async function drawDash(el, gid, owner) {
+  let filter = '', st = 'all';
+  el.innerHTML = '<div class="box">불러오는 중…</div>';
+  const load = async () => {
+    let d; try { d = await api('a_dashboard', { gameId: gid }, true); } catch (e) { return; }
+    const c = d.counts;
+    const rows = d.parts.filter(p => (st === 'all' || p.status === st || (st === 'reh' && p.rehearsal)) && (!filter || (`${p.grade}-${p.cls}-${p.num} ${p.name}`).includes(filter)))
+      .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+    const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.evaluating ? '<span class="pill blue">작품 평가 중</span>' : '<span class="pill gold">진행 중</span>');
+    el.innerHTML = `
+      <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}10초마다 자동 새로고침 · 마지막 갱신 ${fmtTime(Date.now())}</span>
+        <button class="sec mini" id="dRef">지금 새로고침</button></div>
+      <div class="g3 mt" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+        <div class="tile"><b>${c.joined}</b><span>참여</span></div><div class="tile"><b>${c.active}</b><span>진행 중</span></div>
+        <div class="tile"><b style="color:var(--ok)">${c.done}</b><span>완주</span></div><div class="tile"><b>${c.quit}</b><span>중도 종료</span></div>
+        <div class="tile"><b style="color:var(--bad)">${c.voided}</b><span>무효</span></div><div class="tile"><b>${c.rehearsal}</b><span>시범 기록</span></div></div>
+      <div class="box"><h2>구역별 진행</h2>${d.zones.map(z => `<div class="row" style="margin:6px 0"><span style="width:220px">${esc(z.name)}</span><div class="bar" style="flex:1"><i style="width:${z.assigned ? Math.round(z.done / z.assigned * 100) : 0}%"></i></div><span style="width:90px" class="right">${z.done}/${z.assigned}</span></div>`).join('') || '<div class="help">구역이 없습니다.</div>'}</div>
+      <div class="box"><div class="row"><h2 style="flex:1">참가자</h2>
+        <select id="dSt" style="width:auto"><option value="all">전체</option><option value="active">진행 중</option><option value="done">완주</option><option value="void">무효</option><option value="reh">시범</option></select>
+        <input id="dQ" placeholder="학년-반-번호 또는 이름 검색" style="width:240px" value="${esc(filter)}"></div>
+        <div class="scroll mt"><table><tr><th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
+        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}"><td>${p.grade}-${p.cls}-${p.num}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
+          <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${fmtTime(p.startAt)}</td><td>${ago(p.lastSeen)}</td>
+          <td><span class="code">${esc(p.device)}</span>${p.shared ? ' <span class="pill blue">공용</span>' : ''}</td>
+          <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${p.grade}-${p.cls}-${p.num} ${esc(p.name)}">무효</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="help">해당하는 참가자가 없습니다.</td></tr>'}
+        </table></div></div>`;
+    $('#dRef').onclick = load;
+    $('#dSt').value = st; $('#dSt').onchange = e => { st = e.target.value; load(); };
+    $('#dQ').onchange = e => { filter = e.target.value.trim(); load(); };
+    el.querySelectorAll('[data-void]').forEach(b => b.onclick = async () => {
+      const m = modal(`<h2>기록 무효 처리</h2><p><b>${b.dataset.who}</b>의 참여 기록을 무효로 합니다.<br>무효가 되면 해당 학생 정보로 처음부터 다시 참여할 수 있게 됩니다. 되돌릴 수 없습니다.</p>
+        <label class="f">사유</label><input id="vr" value="본인 확인 결과 타인의 정보 도용"><div class="row mt" style="justify-content:flex-end"><button class="sec" id="vx">취소</button><button class="danger" id="vo">무효 처리</button></div>`);
+      m.querySelector('#vx').onclick = () => m.remove();
+      m.querySelector('#vo').onclick = async () => { try { await api('a_void', { gameId: gid, pid: b.dataset.void, reason: m.querySelector('#vr').value }); m.remove(); toast('무효 처리했습니다.'); load(); } catch (e) {} };
+    });
+  };
+  await load();
+  clearInterval(timer); timer = setInterval(() => { if (!document.querySelector('.modal') && document.activeElement.id !== 'dQ') load(); }, 10000);
+}
+
+/* ── ⑥ 결과·시상 ─────────────────────────────────────────── */
+async function tabResults() {
+  const gid = G.data.game.gameId;
+  $('#tab').innerHTML = '<div class="box">불러오는 중…</div>';
+  const d = await api('a_results', { gameId: gid });
+  $('#tab').innerHTML = `
+    <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span></h2>
+      <button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
+      <div class="help">기록 = 시작부터 완주까지의 시간 − 작품 평가에 쓴 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
+      <div class="scroll mt"><table><tr><th>순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>평가 제외</th><th>완주 시각</th><th>상품 지급</th></tr>
+      ${d.list.map(r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.grade}-${r.cls}-${r.num}</td><td>${esc(r.name)}</td>
+        <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.finishAt)}</td>
+        <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`).join('') || '<tr><td colspan="7" class="help">아직 완주자가 없습니다.</td></tr>'}
+      </table></div></div>
+    <div class="box"><h2>의심 평가 <span class="pill">${d.suspects.length}건</span></h2>
+      <div class="help">모든 항목 1점, 또는 최소 시간만 채우고 같은 점수를 준 평가입니다. [집계 제외]에 체크하면 작품 통계에서 빠집니다(학생 기록에는 영향 없음).</div>
+      <div class="scroll mt"><table><tr><th>학생</th><th>작품</th><th>점수</th><th>체험(초)</th><th>소감</th><th>집계 제외</th></tr>
+      ${d.suspects.map(x => `<tr><td>${esc(x.who)}</td><td>작품 ${x.workNo}</td><td>${esc(x.scores)}</td><td>${x.viewSec}</td><td>${esc(x.comment)}</td><td><input type="checkbox" data-ex="${x.pid}" data-no="${x.workNo}" ${x.excluded ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="6" class="help">없습니다.</td></tr>'}
+      </table></div></div>`;
+  $('#tab').querySelectorAll('[data-prize]').forEach(x => x.onchange = async () => { try { await api('a_prize', { gameId: gid, pid: x.dataset.prize, val: x.checked }); toast(x.checked ? '지급 완료로 표시했습니다.' : '지급 표시를 취소했습니다.'); } catch (e) { x.checked = !x.checked; } });
+  $('#tab').querySelectorAll('[data-ex]').forEach(x => x.onchange = async () => { try { await api('a_toggleEval', { gameId: gid, pid: x.dataset.ex, workNo: x.dataset.no, excluded: x.checked }); } catch (e) { x.checked = !x.checked; } });
+  $('#rDl').onclick = async () => {
+    const e = await api('a_export', { gameId: gid });
+    const rank = [['순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '평가 제외(초)', '완주 시각', '상품 대상', '상품 지급']].concat(d.list.map(r => [r.rank || '마감 후', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
+    downloadXlsx({ '완주 순위': rank, '참가자 전체': e.parts, '작품 평가': e.evals, '만족도': e.survey, '카드 풀이': e.answers }, `${G.data.game.title}_결과.xlsx`);
+  };
+}
+
+/* ── ⑦ 통계 ──────────────────────────────────────────────── */
+async function tabStats() {
+  const gid = G.data.game.gameId;
+  $('#tab').innerHTML = '<div class="box">불러오는 중…</div>';
+  const d = await api('a_stats', { gameId: gid });
+  const s = d.summary, pct = (a, b) => b ? Math.round(a / b * 1000) / 10 + '%' : '-';
+  $('#tab').innerHTML = `
+    <div class="row"><span class="help" style="flex:1">시범·무효 기록은 제외한 통계입니다. 선도학교 결과보고서와 바이브코딩 시상 자료로 활용할 수 있습니다.</span><button class="gold" id="sDl">보고서용 엑셀 내려받기</button></div>
+    <div class="g3 mt" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="tile"><b>${s.joined}</b><span>참여 인원${s.roster ? ` (재적 대비 ${pct(s.joined, s.roster)})` : ''}</span></div>
+      <div class="tile"><b>${s.done}</b><span>완주 인원 (완주율 ${pct(s.done, s.joined)})</span></div>
+      <div class="tile"><b>${fmtMs(s.avgMs)}</b><span>평균 기록</span></div><div class="tile"><b>${fmtMs(s.medMs)}</b><span>중앙값</span></div>
+      <div class="tile"><b>${s.evalCount}</b><span>작품 평가 수</span></div><div class="tile"><b>${s.surveyCount}</b><span>만족도 응답</span></div></div>
+    <div class="box"><h2>학년별 참여</h2><table><tr><th>학년</th><th>재적(명렬)</th><th>참여</th><th>참여율</th><th>완주</th><th>완주율</th></tr>
+      ${d.grades.map(g => `<tr><td>${g.grade}학년</td><td>${g.roster || '-'}</td><td>${g.joined}</td><td>${pct(g.joined, g.roster)}</td><td>${g.done}</td><td>${pct(g.done, g.joined)}</td></tr>`).join('')}</table></div>
+    <div class="box"><h2>작품별 평가</h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>평가 수</th>${d.criteria.map(c => `<th>${esc(c)}</th>`).join('')}<th>종합</th><th>소감</th></tr>
+      ${d.works.slice().sort((a, b) => b.total - a.total).map(w => `<tr><td>${w.workNo}</td><td>${esc(w.title)}</td><td>${esc(w.makers)}</td><td>${w.n}</td>${w.avgs.map(a => `<td>${a}</td>`).join('')}<td><b>${w.total}</b></td>
+        <td>${w.comments.length ? `<button class="mini sec" data-cm="${w.workNo}">${w.comments.length}개 보기</button>` : ''}</td></tr>`).join('')}</table></div></div>
+    <div class="box"><h2>만족도</h2><table><tr><th>문항</th><th>응답 수</th><th>평균(5점)</th></tr>${d.survey.map(q => `<tr><td>${esc(q.q)}</td><td>${q.n}</td><td>${q.avg}</td></tr>`).join('')}</table></div>
+    <div class="box"><h2>카드별 풀이(오답 많은 순)</h2><div class="scroll"><table><tr><th>구역</th><th>카드</th><th>종류</th><th>맞힌 학생</th><th>오답 합계</th><th>힌트 사용</th></tr>
+      ${d.cards.map(c => `<tr><td>${esc(c.zone)}</td><td>${esc(c.display)}</td><td>${TYPE_KO[c.type]}</td><td>${c.solved}</td><td>${c.wrong}</td><td>${c.hint}</td></tr>`).join('')}</table></div></div>`;
+  $('#tab').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const w = d.works.find(x => x.workNo === +b.dataset.cm); const m = modal(`<h2>작품 ${w.workNo} 소감</h2><ul>${w.comments.map(c => `<li>${esc(c)}</li>`).join('')}</ul><button onclick="this.closest('.modal').remove()">닫기</button>`); });
+  $('#sDl').onclick = () => downloadXlsx({
+    '요약': [['항목', '값'], ['게임', d.title], ['재적(명렬)', s.roster], ['참여 인원', s.joined], ['완주 인원', s.done], ['완주율', pct(s.done, s.joined)], ['평균 기록', fmtMs(s.avgMs)], ['중앙값', fmtMs(s.medMs)], ['최고 기록', fmtMs(s.minMs)], ['작품 평가 수', s.evalCount], ['만족도 응답 수', s.surveyCount]],
+    '학년별 참여': [['학년', '재적', '참여', '참여율', '완주', '완주율']].concat(d.grades.map(g => [g.grade, g.roster, g.joined, pct(g.joined, g.roster), g.done, pct(g.done, g.joined)])),
+    '작품별 평가': [['번호', '작품명', '제작자', '평가 수'].concat(d.criteria).concat(['종합', '소감'])].concat(d.works.map(w => [w.workNo, w.title, w.makers, w.n].concat(w.avgs).concat([w.total, w.comments.join(' / ')]))),
+    '만족도': [['문항', '응답 수', '평균']].concat(d.survey.map(q => [q.q, q.n, q.avg])),
+    '카드별 풀이': [['구역', '카드', '종류', '맞힌 학생', '오답 합계', '힌트 사용']].concat(d.cards.map(c => [c.zone, c.display, TYPE_KO[c.type], c.solved, c.wrong, c.hint]))
+  }, `${d.title}_통계.xlsx`);
+}
+
+/* ── ⑧ 시범·데이터 ───────────────────────────────────────── */
+async function tabData() {
+  const g = G.data.game, gid = g.gameId;
+  $('#tab').innerHTML = `
+    <div class="box"><h2>🧪 시범 운영</h2><div class="help">현재: ${g.settings.rehearsal ? '<span class="pill bad">시범 운영 중</span> — 본 행사 전에 [① 기본 설정]에서 끄세요.' : '<span class="pill ok">본 운영</span>'}<br>
+      시범 운영 중 생긴 참가·풀이·평가 기록만 골라 지웁니다. 카드 위치, 작품 링크, 와이파이 상태를 미리 점검한 뒤 실행하세요.</div><button class="mt" id="dReh">시범 기록 삭제</button></div>
+    <div class="box"><h2>📱 공용 기기</h2><div class="help">학생 첫 화면 아래 [운영 교사용: 공용 기기 등록]에서 운영 비밀번호로 등록합니다.</div><div id="devs" class="mt">불러오는 중…</div></div>
+    <div class="box"><h2>💾 자동 백업</h2><div class="help">스프레드시트 전체가 매시간 구글 드라이브의 '탐험채집기_백업' 폴더에 복사됩니다(최근 48개 보관). 개인정보를 지울 때는 백업 폴더의 파일도 함께 지워 주세요.</div></div>
+    <div class="box"><h2>🔒 개인정보 일괄 삭제</h2><div class="help">이 게임의 참가자·풀이·평가·만족도·공용 기기 기록을 모두 지웁니다. 결과·통계 엑셀을 먼저 내려받아 두세요. <b>되돌릴 수 없습니다.</b></div><button class="danger mt" id="dPurge">개인정보 삭제</button></div>
+    <div class="box"><h2>🗑️ 게임 삭제</h2><div class="help">게임과 구역·카드·작품·모든 기록을 지웁니다.</div><button class="danger mt" id="dDel">게임 삭제</button></div>`;
+  const loadDev = async () => {
+    const d = await api('a_devices', { gameId: gid });
+    $('#devs').innerHTML = d.length ? `<table><tr><th>이름</th><th>기기 끝자리</th><th>등록</th><th></th></tr>${d.map(x => `<tr><td>${esc(x.label)}</td><td><span class="code">${x.short}</span></td><td>${esc(x.createdAt)}</td><td class="right"><button class="mini danger" data-rm="${esc(x.deviceId)}">해제</button></td></tr>`).join('')}</table>` : '<span class="help">등록된 공용 기기가 없습니다.</span>';
+    $('#devs').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await api('a_removeDevice', { gameId: gid, deviceId: b.dataset.rm }); loadDev(); });
+  };
+  loadDev();
+  $('#dReh').onclick = async () => { if (!await confirmBox('<h2>시범 기록 삭제</h2><p>시범 운영 중 생긴 기록을 모두 지웁니다.</p>', '삭제', true)) return; const r = await api('a_deleteRehearsal', { gameId: gid }); toast(`시범 기록 ${r.removed}건을 지웠습니다.`); };
+  const typed = async (title, msg) => { const m = modal(`<h2>${title}</h2><p>${msg}</p><p>확인을 위해 게임 이름 <b>${esc(g.title)}</b>을(를) 그대로 입력하세요.</p><input id="ty"><div class="row mt" style="justify-content:flex-end"><button class="sec" id="tx">취소</button><button class="danger" id="to">삭제</button></div>`);
+    return new Promise(res => { m.querySelector('#tx').onclick = () => { m.remove(); res(false); }; m.querySelector('#to').onclick = () => { const ok = m.querySelector('#ty').value.trim() === g.title.trim(); if (!ok) return toast('게임 이름이 일치하지 않습니다.'); m.remove(); res(true); }; }); };
+  $('#dPurge').onclick = async () => { if (!await typed('개인정보 일괄 삭제', '참가자 기록을 모두 지웁니다.')) return; await api('a_purge', { gameId: gid }); toast('개인정보를 삭제했습니다.'); };
+  $('#dDel').onclick = async () => { if (!await typed('게임 삭제', '게임과 관련된 모든 자료를 지웁니다.')) return; await api('a_deleteGame', { gameId: gid }); toast('게임을 삭제했습니다.'); renderHome(); };
+}
+
+/* =====================================================================
+ *  운영 교사 화면
+ * ===================================================================== */
+function renderOp() {
+  main.innerHTML = `<h1>운영 화면 · ${esc(A.title || '')}</h1><div class="tabs"><button class="on" data-o="d">현황판</button><button data-o="v">공용 기기</button></div><div id="otab"></div>`;
+  const show = t => {
+    main.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === t)); clearInterval(timer);
+    if (t === 'd') drawDash($('#otab'), A.gameId, false);
+    else (async () => {
+      const d = await api('a_devices', { gameId: A.gameId });
+      $('#otab').innerHTML = `<div class="box"><div class="help">학생 첫 화면 아래 [운영 교사용: 공용 기기 등록]에서 운영 비밀번호로 등록합니다.</div>${d.length ? `<table class="mt"><tr><th>이름</th><th>기기 끝자리</th><th>등록</th><th></th></tr>${d.map(x => `<tr><td>${esc(x.label)}</td><td><span class="code">${x.short}</span></td><td>${esc(x.createdAt)}</td><td class="right"><button class="mini danger" data-rm="${esc(x.deviceId)}">해제</button></td></tr>`).join('')}</table>` : '<p class="help">등록된 공용 기기가 없습니다.</p>'}</div>`;
+      $('#otab').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await api('a_removeDevice', { gameId: A.gameId, deviceId: b.dataset.rm }); show('v'); });
+    })();
+  };
+  main.querySelectorAll('[data-o]').forEach(b => b.onclick = () => show(b.dataset.o));
+  show('d');
+}
+
+/* =====================================================================
+ *  명렬 · 교사 관리(관리자)
+ * ===================================================================== */
+async function renderRoster() {
+  clearInterval(timer);
+  const d = await api('a_roster');
+  const by = {}; d.rows.forEach(r => { by[r[0]] = (by[r[0]] || 0) + 1; });
+  main.innerHTML = `<h1>학교 명렬</h1>
+    <div class="box"><div class="help">모든 게임이 함께 쓰는 명렬입니다. 학생이 입장할 때 학년·반·번호·이름이 이 명렬과 일치하는지 확인하고, 통계의 학년별 참여율 계산에 씁니다.<br>
+      엑셀의 '명렬' 시트(학년 | 반 | 번호 | 이름)를 올리면 <b>기존 명렬을 통째로 바꿉니다.</b> 나이스에서 내려받은 명렬을 양식에 맞춰 붙여넣으세요.</div>
+      <div class="mt"><b>현재 ${d.count}명</b> ${Object.keys(by).sort().map(k => `<span class="pill">${k}학년 ${by[k]}명</span>`).join(' ')}</div>
+      <div class="row mt"><button id="rUp">엑셀로 명렬 올리기</button><button class="sec" id="rDn">현재 명렬 내려받기</button></div></div>`;
+  $('#rDn').onclick = () => downloadXlsx({ '명렬': [['학년', '반', '번호', '이름']].concat(d.rows) }, '명렬.xlsx');
+  $('#rUp').onclick = async () => {
+    const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
+    const sh = await readSheet(f); const rows = dataRows(sh['명렬'] || sh.__first).map(r => r.slice(0, 4));
+    const ok = rows.filter(r => +r[0] && +r[1] && +r[2] && String(r[3]).trim());
+    if (!ok.length) return toast('명렬을 읽지 못했습니다. 학년 | 반 | 번호 | 이름 순서인지 확인해 주세요.');
+    if (!await confirmBox(`<h2>명렬 바꾸기</h2><p>${ok.length}명을 읽었습니다${rows.length - ok.length ? ` (형식이 맞지 않는 ${rows.length - ok.length}행 제외)` : ''}. 기존 명렬을 바꿀까요?</p>`, '바꾸기')) return;
+    const r = await api('a_saveRoster', { rows: ok }); toast(`명렬 ${r.count}명을 저장했습니다.`); renderRoster();
+  };
+}
+
+async function renderTeachers() {
+  clearInterval(timer);
+  const d = await api('a_teachers');
+  main.innerHTML = `<h1>교사 관리</h1>
+    <div class="box"><h2>교사 계정 만들기</h2><div class="help">다른 교과 선생님께 계정을 만들어 드리면 각자 게임을 만들고 관리할 수 있습니다. 선생님은 자기 게임만 보고 고칠 수 있습니다.</div>
+      <div class="row mt"><input id="tN" placeholder="이름(로그인 아이디)" style="width:200px"><input id="tP" placeholder="임시 비밀번호(8자 이상)" style="width:220px"><button id="tAdd">만들기</button></div></div>
+    <div class="box"><table><tr><th>이름</th><th>권한</th><th>만든 날</th><th></th></tr>
+      ${d.map(t => `<tr><td>${esc(t.name)}</td><td>${t.role === 'admin' ? '<span class="pill gold">관리자</span>' : '교사'}</td><td>${esc(t.createdAt)}</td>
+        <td class="right">${t.role === 'admin' ? '' : `<button class="mini sec" data-rp="${t.teacherId}">비밀번호 초기화</button> <button class="mini danger" data-rm="${t.teacherId}">삭제</button>`}</td></tr>`).join('')}</table></div>`;
+  $('#tAdd').onclick = async () => { try { await api('a_addTeacher', { name: $('#tN').value, pw: $('#tP').value }); toast('계정을 만들었습니다.'); renderTeachers(); } catch (e) {} };
+  main.querySelectorAll('[data-rp]').forEach(b => b.onclick = async () => { const pw = prompt('새 임시 비밀번호(8자 이상)'); if (!pw) return; try { await api('a_resetTeacherPw', { teacherId: b.dataset.rp, pw }); toast('초기화했습니다.'); } catch (e) {} });
+  main.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (!await confirmBox('<h2>교사 계정 삭제</h2><p>계정만 지워지고, 그 교사가 만든 게임은 남습니다(관리자가 관리).</p>', '삭제', true)) return; await api('a_removeTeacher', { teacherId: b.dataset.rm }); renderTeachers(); });
+}
+
+start();
+</script>
+</body>
+</html>
