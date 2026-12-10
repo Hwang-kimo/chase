@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교정 탐험 채집기 · 교사용 관리</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
-<script src="config.js"></script>
+<script>document.write('<script src="config.js?v='+Date.now()+'"><\/script>')</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
@@ -184,8 +184,9 @@ function renderLogin() {
     <div class="box" id="lt">
       <label class="f">이름</label><input id="lName" autocomplete="username">
       <label class="f">비밀번호</label><input id="lPw" type="password" autocomplete="current-password">
+      <label class="sw" style="font-weight:400"><input type="checkbox" id="lShow"> 비밀번호 보기 <small style="display:inline;margin-left:6px">(한글이 섞인 비밀번호는 여기를 체크한 뒤 입력)</small></label>
       <button class="mt" style="width:100%" id="lGo">로그인</button>
-      <div class="help mt">교사 계정은 관리자가 [교사 관리]에서 만들어 줍니다.</div>
+      <div class="help mt">관리자와 교사 모두 여기에서 로그인합니다. 입력이 안 되면 키보드의 [한/영] 키를 눌러 영문 상태로 바꿔 보세요.</div>
     </div>
     <div class="box hidden" id="lo">
       <label class="f">게임 코드</label><input id="oG" placeholder="예: gabc123">
@@ -199,6 +200,7 @@ function renderLogin() {
   });
   const go = async () => { try { setSession(await api('a_login', { name: $('#lName').value, pw: $('#lPw').value })); start(); } catch (e) {} };
   $('#lGo').onclick = go; $('#lPw').onkeydown = e => e.key === 'Enter' && go();
+  $('#lShow').onchange = e => { $('#lPw').type = e.target.checked ? 'text' : 'password'; $('#lPw').focus(); };
   $('#oGo').onclick = async () => { try { setSession(await api('a_opLogin', { gameId: $('#oG').value.trim(), pw: $('#oPw').value })); start(); } catch (e) {} };
 }
 
