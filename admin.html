@@ -199,7 +199,8 @@ function renderLogin() {
     $('#lt').classList.toggle('hidden', b.dataset.t !== 't'); $('#lo').classList.toggle('hidden', b.dataset.t !== 'o');
   });
   const go = async () => { try { setSession(await api('a_login', { name: $('#lName').value, pw: $('#lPw').value })); start(); } catch (e) {} };
-  $('#lGo').onclick = go; $('#lPw').onkeydown = e => e.key === 'Enter' && go();
+  $('#lGo').onclick = go; // Enter 키로 로그인(다른 키 입력은 막지 않도록 반환값 없이 처리)
+  $('#lPw').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('#lShow').onchange = e => { $('#lPw').type = e.target.checked ? 'text' : 'password'; $('#lPw').focus(); };
   $('#oGo').onclick = async () => { try { setSession(await api('a_opLogin', { gameId: $('#oG').value.trim(), pw: $('#oPw').value })); start(); } catch (e) {} };
 }
