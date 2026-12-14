@@ -446,9 +446,9 @@ function renderIntro(errMsg) {
     <div class="box">
       <h2>✏️ 참여 정보</h2>
       <div class="row">
-        <div><label class="f">학년</label><select id="fGrade"><option value="">선택</option>${opt(3)}</select></div>
-        <div><label class="f">반</label><select id="fCls"><option value="">선택</option>${opt(15)}</select></div>
-        <div><label class="f">번호</label><select id="fNum"><option value="">선택</option>${opt(40)}</select></div>
+        <div><label class="f">학년</label><select id="fGrade"><option value="">선택</option>${opt(3)}<option value="9">교직원</option></select></div>
+        <div class="stu"><label class="f">반</label><select id="fCls"><option value="">선택</option>${opt(15)}</select></div>
+        <div class="stu"><label class="f">번호</label><select id="fNum"><option value="">선택</option>${opt(40)}</select></div>
       </div>
       <label class="f">이름</label><input type="text" id="fName" maxlength="20" autocomplete="off" placeholder="이름을 정확히 입력">
       <div class="privacy">${esc(g.privacy)}</div>
@@ -460,17 +460,21 @@ function renderIntro(errMsg) {
     ${footer()}`;
   const saved = LS.get('tc_lastinfo', null);
   if (saved) { $('#fGrade').value = saved.grade; $('#fCls').value = saved.cls; $('#fNum').value = saved.num; $('#fName').value = saved.name; }
+  // 교직원을 고르면 반·번호 칸을 숨기고 이름만 입력
+  const toggleStaff = () => document.querySelectorAll('.stu').forEach(x => x.classList.toggle('hidden', $('#fGrade').value === '9'));
+  $('#fGrade').onchange = toggleStaff; toggleStaff();
   $('#fStart').onclick = startJoin;
   $('#regDev').onclick = e => { e.preventDefault(); registerDevice(); };
 }
 
 async function startJoin() {
   const info = { grade: $('#fGrade').value, cls: $('#fCls').value, num: $('#fNum').value, name: $('#fName').value.replace(/\s+/g, '') };
-  if (!info.grade || !info.cls || !info.num || !info.name) return toast('학년, 반, 번호, 이름을 모두 입력해 주세요.');
+  if (info.grade === '9') { info.cls = ''; info.num = ''; if (!info.name) return toast('이름을 입력해 주세요.'); }
+  else if (!info.grade || !info.cls || !info.num || !info.name) return toast('학년, 반, 번호, 이름을 모두 입력해 주세요.');
   if (!$('#fAgree').checked) return toast('개인정보 수집·이용에 동의해 주세요.');
   await askSensorPermission(); // 아이폰: 사용자 터치 안에서 권한 요청
   const ok = await ask(`<h2>참여 정보를 확인해 주세요</h2>
-      <div class="box center" style="font-size:22px;font-weight:900">${info.grade}학년 ${info.cls}반 ${info.num}번<br>${esc(info.name)}</div>
+      <div class="box center" style="font-size:22px;font-weight:900">${info.grade === '9' ? '교직원' : `${info.grade}학년 ${info.cls}반 ${info.num}번`}<br>${esc(info.name)}</div>
       <div class="lockmsg">시작하면 다시 처음부터 할 수 없습니다.</div>`, '맞습니다, 시작', '다시 입력');
   if (!ok) return;
   LS.set('tc_lastinfo', info);
@@ -482,6 +486,7 @@ async function doJoin(info) {
   try {
     const r = await api('join', Object.assign({ gameId: GAME_ID, deviceId: DEVICE_ID, consent: true }, info), { tries: 4 });
     if (r.wait) return renderWait(r, info);
+    if (r.choose) return chooseStaff(r.choose, info); // 교직원 동명이인
     S.sess = null; mergeSession(r);
     save(); preloadImages();
     toast(r.restored ? '진행하던 활동을 이어서 합니다.' : '탐험을 시작합니다!');
@@ -491,6 +496,17 @@ async function doJoin(info) {
     renderIntro(e.message);
   }
 }
+
+/** 교직원 동명이인: 구분(교과·부서)을 골라 다시 입장 */
+function chooseStaff(list, info) {
+  renderIntro();
+  const m = modal(`<h2>본인을 골라 주세요</h2><p>'${esc(info.name)}' 선생님이 여러 분 계십니다. 본인의 구분을 눌러 주세요.</p>
+    <div class="choices">${list.map(x => `<button class="choice" data-pick="${esc(x.pick)}">${esc(info.name)} · ${esc(x.label)}</button>`).join('')}</div>
+    <button class="btn line" id="chX">취소</button>`);
+  m.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { m.remove(); doJoin(Object.assign({}, info, { pick: b.dataset.pick })); });
+  m.querySelector('#chX').onclick = () => m.remove();
+}
+const meLabel = s => s.grade === 9 ? `교직원 ${esc(s.name)}` : `${s.grade}학년 ${s.cls}반 ${s.num}번 ${esc(s.name)}`;
 
 function renderWait(r, info) {
   S.offset = r.serverNow - Date.now();
@@ -546,7 +562,7 @@ function renderHub() {
     </div>` : '';
   app.innerHTML = `
     <div class="top"><span class="badge dark">${esc(S.game.title)}</span>${s.rehearsal ? '<span class="badge warn">시범</span>' : ''}</div>
-    <div class="me">${s.grade}학년 ${s.cls}반 ${s.num}번 ${esc(s.name)}</div>
+    <div class="me">${meLabel(s)}</div>
     <div class="prog"><i style="width:${pct}%"></i></div>
     <div class="sub">숨은 카드 ${k.cd} / ${k.ct}${k.wt ? ` · 작품 평가 ${k.wd} / ${k.wt}` : ''}</div>
     ${allDone ? `<div class="box center"><div class="big-emoji">🎉</div><h2>모든 미션을 마쳤어요!</h2><div>아래 버튼을 눌러 기록을 제출하세요.</div><button class="btn gold" id="hFinish">기록 제출하기</button></div>` : ''}
@@ -1004,7 +1020,7 @@ function renderDone(fresh) {
     <div class="box center" style="margin-top:8vh">
       <div class="big-emoji">✅</div>
       <h1>기록되었습니다</h1>
-      <div class="me" style="margin:6px 0">${s ? `${s.grade}학년 ${s.cls}반 ${s.num}번 ${esc(s.name)}` : ''}</div>
+      <div class="me" style="margin:6px 0">${s ? meLabel(s) : ''}</div>
       <div>탐험에 참여해 주셔서 고맙습니다.</div>
     </div>
     <div id="sv"></div>

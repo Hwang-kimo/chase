@@ -146,6 +146,9 @@ const fmtMs = ms => { if (!ms && ms !== 0) return ''; const s = Math.round(ms / 
 const fmtTime = ms => ms ? new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 const fmtDT = s => s ? s.replace('T', ' ') : '미정';
 const ago = ms => { if (!ms) return ''; const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? s + '초 전' : s < 3600 ? Math.floor(s / 60) + '분 전' : Math.floor(s / 3600) + '시간 전'; };
+// 교직원(학년 9)은 '교직원'으로 표시
+const lab = p => +p.grade === 9 ? '교직원' : `${p.grade}-${p.cls}-${p.num}`;
+const gradeKo = g => +g === 9 ? '교직원' : g + '학년';
 const gameLink = gid => STUDENT_URL + '?g=' + encodeURIComponent(gid);
 function qrImg(text, px = 280) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return `<img src="${q.createDataURL(10, 2)}" style="width:${px}px;height:${px}px;image-rendering:pixelated" alt="QR">`; }
 function readFile(file, as) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; as === 'buf' ? r.readAsArrayBuffer(file) : r.readAsDataURL(file); }); }
@@ -663,7 +666,7 @@ async function drawDash(el, gid, owner) {
   const load = async () => {
     let d; try { d = await api('a_dashboard', { gameId: gid }, true); } catch (e) { return; }
     const c = d.counts;
-    const rows = d.parts.filter(p => (st === 'all' || p.status === st || (st === 'reh' && p.rehearsal)) && (!filter || (`${p.grade}-${p.cls}-${p.num} ${p.name}`).includes(filter)))
+    const rows = d.parts.filter(p => (st === 'all' || p.status === st || (st === 'reh' && p.rehearsal)) && (!filter || (`${lab(p)} ${p.name}`).includes(filter)))
       .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
     const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.evaluating ? '<span class="pill blue">작품 평가 중</span>' : '<span class="pill gold">진행 중</span>');
     el.innerHTML = `
@@ -676,21 +679,21 @@ async function drawDash(el, gid, owner) {
       <div class="box"><h2>구역별 진행</h2>${d.zones.map(z => `<div class="row" style="margin:6px 0"><span style="width:220px">${esc(z.name)}</span><div class="bar" style="flex:1"><i style="width:${z.assigned ? Math.round(z.done / z.assigned * 100) : 0}%"></i></div><span style="width:90px" class="right">${z.done}/${z.assigned}</span></div>`).join('') || '<div class="help">구역이 없습니다.</div>'}</div>
       <div class="box"><div class="row"><h2 style="flex:1">참가자</h2>
         <select id="dSt" style="width:auto"><option value="all">전체</option><option value="active">진행 중</option><option value="done">완주</option><option value="void">무효</option><option value="reh">시범</option></select>
-        <input id="dQ" placeholder="학년-반-번호 또는 이름 검색" style="width:240px" value="${esc(filter)}"></div>
+        <input id="dQ" placeholder="학년-반-번호·교직원·이름 검색" style="width:240px" value="${esc(filter)}"></div>
         ${owner ? `<div class="row mt"><label class="sw" style="margin:0"><input type="checkbox" id="rAll"> 보이는 학생 전체 선택</label>
           <button class="danger mini" id="rSel" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}명 기록 초기화</button>
           <span class="help">초기화: 기록을 완전히 지워 그 학생과 그 기기로 처음부터 다시 참여할 수 있게 합니다(시험·실수 처리용).</span></div>` : ''}
         <div class="scroll mt"><table><tr>${owner ? '<th></th>' : ''}<th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
-        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${p.grade}-${p.cls}-${p.num}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
+        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${lab(p)}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
           <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${fmtTime(p.startAt)}</td><td>${ago(p.lastSeen)}</td>
           <td><span class="code">${esc(p.device)}</span>${p.shared ? ' <span class="pill blue">공용</span>' : ''}</td>
-          <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${p.grade}-${p.cls}-${p.num} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
+          <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${lab(p)} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
         </table></div></div>`;
     $('#dRef').onclick = load;
     $('#dSt').value = st; $('#dSt').onchange = e => { st = e.target.value; load(); };
     $('#dQ').onchange = e => { filter = e.target.value.trim(); load(); };
     // 기록 초기화(게임 담당 교사·관리자 전용)
-    const who = pid => { const x = d.parts.find(q => q.pid === pid); return x ? `${x.grade}-${x.cls}-${x.num} ${x.name}` : pid; };
+    const who = pid => { const x = d.parts.find(q => q.pid === pid); return x ? `${lab(x)} ${x.name}` : pid; };
     const doReset = async pids => {
       if (!pids.length) return;
       const names = pids.map(who);
@@ -723,7 +726,7 @@ async function tabResults() {
   $('#tab').innerHTML = '<div class="box">불러오는 중…</div>';
   const d = await api('a_results', { gameId: gid });
   $('#tab').innerHTML = `
-    <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span></h2>
+    <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span> <span class="pill">학생</span></h2>
       <button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
       <div class="help">기록 = 시작부터 완주까지의 시간 − 작품 평가에 쓴 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
       <div class="scroll mt"><table><tr><th>순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>평가 제외</th><th>완주 시각</th><th>상품 지급</th></tr>
@@ -731,17 +734,23 @@ async function tabResults() {
         <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.finishAt)}</td>
         <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`).join('') || '<tr><td colspan="7" class="help">아직 완주자가 없습니다.</td></tr>'}
       </table></div></div>
+    <div class="box"><h2>교직원 완주자 <span class="pill">${d.staffList.length}명</span></h2>
+      <div class="help">교직원은 학생 상품 순위에서 빠지고 이곳에 기록순으로 따로 표시됩니다.</div>
+      <div class="scroll mt"><table><tr><th>순위</th><th>이름</th><th>기록</th><th>평가 제외</th><th>완주 시각</th></tr>
+      ${d.staffList.map(r => `<tr><td>${r.rank || '<span class="pill">마감 후</span>'}</td><td>${esc(r.name)}</td><td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.finishAt)}</td></tr>`).join('') || '<tr><td colspan="5" class="help">아직 완주한 교직원이 없습니다.</td></tr>'}
+      </table></div></div>
     <div class="box"><h2>의심 평가 <span class="pill">${d.suspects.length}건</span></h2>
       <div class="help">모든 항목 1점, 또는 최소 시간만 채우고 같은 점수를 준 평가입니다. [집계 제외]에 체크하면 작품 통계에서 빠집니다(학생 기록에는 영향 없음).</div>
-      <div class="scroll mt"><table><tr><th>학생</th><th>작품</th><th>점수</th><th>체험(초)</th><th>소감</th><th>집계 제외</th></tr>
-      ${d.suspects.map(x => `<tr><td>${esc(x.who)}</td><td>작품 ${x.workNo}</td><td>${esc(x.scores)}</td><td>${x.viewSec}</td><td>${esc(x.comment)}</td><td><input type="checkbox" data-ex="${x.pid}" data-no="${x.workNo}" ${x.excluded ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="6" class="help">없습니다.</td></tr>'}
+      <div class="scroll mt"><table><tr><th>참가자</th><th>작품</th><th>점수</th><th>체험(초)</th><th>소감</th><th>집계 제외</th></tr>
+      ${''}${d.suspects.map(x => `<tr><td>${esc(x.who)}</td><td>작품 ${x.workNo}</td><td>${esc(x.scores)}</td><td>${x.viewSec}</td><td>${esc(x.comment)}</td><td><input type="checkbox" data-ex="${x.pid}" data-no="${x.workNo}" ${x.excluded ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="6" class="help">없습니다.</td></tr>'}
       </table></div></div>`;
   $('#tab').querySelectorAll('[data-prize]').forEach(x => x.onchange = async () => { try { await api('a_prize', { gameId: gid, pid: x.dataset.prize, val: x.checked }); toast(x.checked ? '지급 완료로 표시했습니다.' : '지급 표시를 취소했습니다.'); } catch (e) { x.checked = !x.checked; } });
   $('#tab').querySelectorAll('[data-ex]').forEach(x => x.onchange = async () => { try { await api('a_toggleEval', { gameId: gid, pid: x.dataset.ex, workNo: x.dataset.no, excluded: x.checked }); } catch (e) { x.checked = !x.checked; } });
   $('#rDl').onclick = async () => {
     const e = await api('a_export', { gameId: gid });
     const rank = [['순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '평가 제외(초)', '완주 시각', '상품 대상', '상품 지급']].concat(d.list.map(r => [r.rank || '마감 후', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
-    downloadXlsx({ '완주 순위': rank, '참가자 전체': e.parts, '작품 평가': e.evals, '만족도': e.survey, '카드 풀이': e.answers }, `${G.data.game.title}_결과.xlsx`);
+    const staffRank = [['순위', '이름', '기록', '기록(초)', '평가 제외(초)', '완주 시각']].concat(d.staffList.map(r => [r.rank || '마감 후', r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR')]));
+    downloadXlsx({ '완주 순위(학생)': rank, '교직원 완주': staffRank, '참가자 전체': e.parts, '작품 평가': e.evals, '만족도': e.survey, '카드 풀이': e.answers }, `${G.data.game.title}_결과.xlsx`);
   };
 }
 
@@ -757,20 +766,23 @@ async function tabStats() {
       <div class="tile"><b>${s.joined}</b><span>참여 인원${s.roster ? ` (재적 대비 ${pct(s.joined, s.roster)})` : ''}</span></div>
       <div class="tile"><b>${s.done}</b><span>완주 인원 (완주율 ${pct(s.done, s.joined)})</span></div>
       <div class="tile"><b>${fmtMs(s.avgMs)}</b><span>평균 기록</span></div><div class="tile"><b>${fmtMs(s.medMs)}</b><span>중앙값</span></div>
-      <div class="tile"><b>${s.evalCount}</b><span>작품 평가 수</span></div><div class="tile"><b>${s.surveyCount}</b><span>만족도 응답</span></div></div>
+      <div class="tile"><b>${s.evalCount}</b><span>작품 평가 수</span></div><div class="tile"><b>${s.surveyCount}</b><span>만족도 응답</span></div>
+      <div class="tile"><b>${s.staffJoined}</b><span>교직원 참여${s.staffRoster ? ` (${pct(s.staffJoined, s.staffRoster)})` : ''} · 완주 ${s.staffDone}</span></div></div>
+    <div class="help mt">참여·완주 인원과 기록 시간은 학생 기준이며, 교직원은 따로 표시합니다.</div>
     <div class="box"><h2>학년별 참여</h2><table><tr><th>학년</th><th>재적(명렬)</th><th>참여</th><th>참여율</th><th>완주</th><th>완주율</th></tr>
-      ${d.grades.map(g => `<tr><td>${g.grade}학년</td><td>${g.roster || '-'}</td><td>${g.joined}</td><td>${pct(g.joined, g.roster)}</td><td>${g.done}</td><td>${pct(g.done, g.joined)}</td></tr>`).join('')}</table></div>
-    <div class="box"><h2>작품별 평가</h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>평가 수</th>${d.criteria.map(c => `<th>${esc(c)}</th>`).join('')}<th>종합</th><th>소감</th></tr>
-      ${d.works.slice().sort((a, b) => b.total - a.total).map(w => `<tr><td>${w.workNo}</td><td>${esc(w.title)}</td><td>${esc(w.makers)}</td><td>${w.n}</td>${w.avgs.map(a => `<td>${a}</td>`).join('')}<td><b>${w.total}</b></td>
-        <td>${w.comments.length ? `<button class="mini sec" data-cm="${w.workNo}">${w.comments.length}개 보기</button>` : ''}</td></tr>`).join('')}</table></div></div>
+      ${d.grades.map(g => `<tr><td>${gradeKo(g.grade)}</td><td>${g.roster || '-'}</td><td>${g.joined}</td><td>${pct(g.joined, g.roster)}</td><td>${g.done}</td><td>${pct(g.done, g.joined)}</td></tr>`).join('')}</table></div>
+    <div class="box"><h2>작품별 평가</h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>학생 평가 수</th>${d.criteria.map(c => `<th>${esc(c)}</th>`).join('')}<th>학생 종합</th><th>교직원 평가 수</th><th>교직원 종합</th><th>소감</th></tr>
+      ${d.works.slice().sort((a, b) => b.total - a.total).map(w => `<tr><td>${w.workNo}</td><td>${esc(w.title)}</td><td>${esc(w.makers)}</td><td>${w.n}</td>${w.avgs.map(a => `<td>${a}</td>`).join('')}<td><b>${w.total}</b></td><td>${w.staffN}</td><td>${w.staffN ? w.staffTotal : '-'}</td>
+        <td>${(w.comments.length + w.staffComments.length) ? `<button class="mini sec" data-cm="${w.workNo}">${w.comments.length + w.staffComments.length}개 보기</button>` : ''}</td></tr>`).join('')}</table></div></div>
     <div class="box"><h2>만족도</h2><table><tr><th>문항</th><th>응답 수</th><th>평균(5점)</th></tr>${d.survey.map(q => `<tr><td>${esc(q.q)}</td><td>${q.n}</td><td>${q.avg}</td></tr>`).join('')}</table></div>
     <div class="box"><h2>카드별 풀이(오답 많은 순)</h2><div class="scroll"><table><tr><th>구역</th><th>카드</th><th>종류</th><th>맞힌 학생</th><th>오답 합계</th><th>힌트 사용</th></tr>
       ${d.cards.map(c => `<tr><td>${esc(c.zone)}</td><td>${esc(c.display)}</td><td>${TYPE_KO[c.type]}</td><td>${c.solved}</td><td>${c.wrong}</td><td>${c.hint}</td></tr>`).join('')}</table></div></div>`;
-  $('#tab').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const w = d.works.find(x => x.workNo === +b.dataset.cm); const m = modal(`<h2>작품 ${w.workNo} 소감</h2><ul>${w.comments.map(c => `<li>${esc(c)}</li>`).join('')}</ul><button onclick="this.closest('.modal').remove()">닫기</button>`); });
+  $('#tab').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const w = d.works.find(x => x.workNo === +b.dataset.cm); const m = modal(`<h2>작품 ${w.workNo} 소감</h2><h3>학생</h3><ul>${w.comments.map(c => `<li>${esc(c)}</li>`).join('') || '<li class="help">없음</li>'}</ul>${w.staffComments.length ? `<h3>교직원</h3><ul>${w.staffComments.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}<button onclick="this.closest('.modal').remove()">닫기</button>`); });
   $('#sDl').onclick = () => downloadXlsx({
-    '요약': [['항목', '값'], ['게임', d.title], ['재적(명렬)', s.roster], ['참여 인원', s.joined], ['완주 인원', s.done], ['완주율', pct(s.done, s.joined)], ['평균 기록', fmtMs(s.avgMs)], ['중앙값', fmtMs(s.medMs)], ['최고 기록', fmtMs(s.minMs)], ['작품 평가 수', s.evalCount], ['만족도 응답 수', s.surveyCount]],
-    '학년별 참여': [['학년', '재적', '참여', '참여율', '완주', '완주율']].concat(d.grades.map(g => [g.grade, g.roster, g.joined, pct(g.joined, g.roster), g.done, pct(g.done, g.joined)])),
-    '작품별 평가': [['번호', '작품명', '제작자', '평가 수'].concat(d.criteria).concat(['종합', '소감'])].concat(d.works.map(w => [w.workNo, w.title, w.makers, w.n].concat(w.avgs).concat([w.total, w.comments.join(' / ')]))),
+    '요약': [['항목', '값'], ['게임', d.title], ['재적(명렬)', s.roster], ['참여 인원(학생)', s.joined], ['완주 인원(학생)', s.done], ['교직원 참여', s.staffJoined], ['교직원 완주', s.staffDone], ['완주율', pct(s.done, s.joined)], ['평균 기록', fmtMs(s.avgMs)], ['중앙값', fmtMs(s.medMs)], ['최고 기록', fmtMs(s.minMs)], ['작품 평가 수', s.evalCount], ['만족도 응답 수', s.surveyCount]],
+    '학년별 참여': [['학년', '재적', '참여', '참여율', '완주', '완주율']].concat(d.grades.map(g => [gradeKo(g.grade), g.roster, g.joined, pct(g.joined, g.roster), g.done, pct(g.done, g.joined)])),
+    '작품별 평가': [['번호', '작품명', '제작자', '학생 평가 수'].concat(d.criteria.map(c => '학생 ' + c)).concat(['학생 종합', '교직원 평가 수']).concat(d.criteria.map(c => '교직원 ' + c)).concat(['교직원 종합', '학생 소감', '교직원 소감'])]
+      .concat(d.works.map(w => [w.workNo, w.title, w.makers, w.n].concat(w.avgs).concat([w.total, w.staffN]).concat(w.staffAvgs).concat([w.staffN ? w.staffTotal : '', w.comments.join(' / '), w.staffComments.join(' / ')]))),
     '만족도': [['문항', '응답 수', '평균']].concat(d.survey.map(q => [q.q, q.n, q.avg])),
     '카드별 풀이': [['구역', '카드', '종류', '맞힌 학생', '오답 합계', '힌트 사용']].concat(d.cards.map(c => [c.zone, c.display, TYPE_KO[c.type], c.solved, c.wrong, c.hint]))
   }, `${d.title}_통계.xlsx`);
@@ -823,17 +835,19 @@ function renderOp() {
 async function renderRoster() {
   clearInterval(timer);
   const d = await api('a_roster');
-  const by = {}; d.rows.forEach(r => { by[r[0]] = (by[r[0]] || 0) + 1; });
+  const by = {}; d.rows.forEach(r => { const k = r[0] === '교직원' ? 9 : +r[0]; by[k] = (by[k] || 0) + 1; });
   main.innerHTML = `<h1>학교 명렬</h1>
     <div class="box"><div class="help">모든 게임이 함께 쓰는 명렬입니다. 학생이 입장할 때 학년·반·번호·이름이 이 명렬과 일치하는지 확인하고, 통계의 학년별 참여율 계산에 씁니다.<br>
-      엑셀의 '명렬' 시트(학년 | 반 | 번호 | 이름)를 올리면 <b>기존 명렬을 통째로 바꿉니다.</b> 나이스에서 내려받은 명렬을 양식에 맞춰 붙여넣으세요.</div>
-      <div class="mt"><b>현재 ${d.count}명</b> ${Object.keys(by).sort().map(k => `<span class="pill">${k}학년 ${by[k]}명</span>`).join(' ')}</div>
+      엑셀의 '명렬' 시트(학년 | 반 | 번호 | 이름)를 올리면 <b>기존 명렬을 통째로 바꿉니다.</b> 나이스에서 내려받은 명렬을 양식에 맞춰 붙여넣으세요.<br>
+      <b>교직원</b>: 학년 칸에 <b>교직원</b>, 반 칸에 <b>구분</b>(교과·부서, 동명이인 구분용·선택), 번호는 비우고 이름을 적습니다. 예) 교직원 | 과학 | (빈칸) | 김민수</div>
+      <div class="mt"><b>현재 ${d.count}명</b> ${Object.keys(by).sort((a, b) => a - b).map(k => `<span class="pill">${gradeKo(k)} ${by[k]}명</span>`).join(' ')}</div>
       <div class="row mt"><button id="rUp">엑셀로 명렬 올리기</button><button class="sec" id="rDn">현재 명렬 내려받기</button></div></div>`;
   $('#rDn').onclick = () => downloadXlsx({ '명렬': [['학년', '반', '번호', '이름']].concat(d.rows) }, '명렬.xlsx');
   $('#rUp').onclick = async () => {
     const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
     const sh = await readSheet(f); const rows = dataRows(sh['명렬'] || sh.__first).map(r => r.slice(0, 4));
-    const ok = rows.filter(r => +r[0] && +r[1] && +r[2] && String(r[3]).trim());
+    const staffRow = r => /교직원|교사|직원/.test(String(r[0])) || +r[0] === 9;
+    const ok = rows.filter(r => String(r[3]).trim() && (staffRow(r) || (+r[0] && +r[1] && +r[2])));
     if (!ok.length) return toast('명렬을 읽지 못했습니다. 학년 | 반 | 번호 | 이름 순서인지 확인해 주세요.');
     if (!await confirmBox(`<h2>명렬 바꾸기</h2><p>${ok.length}명을 읽었습니다${rows.length - ok.length ? ` (형식이 맞지 않는 ${rows.length - ok.length}행 제외)` : ''}. 기존 명렬을 바꿀까요?</p>`, '바꾸기')) return;
     const r = await api('a_saveRoster', { rows: ok }); toast(`명렬 ${r.count}명을 저장했습니다.`); renderRoster();
