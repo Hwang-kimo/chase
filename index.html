@@ -240,7 +240,14 @@ const imgAlt = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent
 const imgTag = (id, alt) => `<img src="${imgUrl(id)}" alt="${esc(alt || '그림')}" onerror="if(!this.dataset.r){this.dataset.r=1;this.src='${imgAlt(id)}'}">`;
 
 /* ── 서버 통신 ─────────────────────────────────────────────── */
-async function api(action, data = {}, opt = {}) {
+// 한 기기에서는 요청을 한 번에 하나씩 보냄(같은 학생 기록이 서로 덮어쓰지 않도록)
+let apiChain = Promise.resolve();
+function api(action, data = {}, opt = {}) {
+  const run = apiChain.then(() => apiRaw(action, data, opt));
+  apiChain = run.catch(() => {});
+  return run;
+}
+async function apiRaw(action, data = {}, opt = {}) {
   const tries = opt.tries || 3;
   for (let i = 0; i < tries; i++) {
     try {
@@ -282,10 +289,13 @@ const counts = () => {
   return { cd: c.filter(x => solved(x.cardId)).length, ct: c.length, wd: w.filter(evaluated).length, wt: w.length };
 };
 
-/* 오프라인 대기열: 풀이 결과를 모아 두었다가 연결되면 전송 */
+/* 오프라인 대기열: 풀이 결과를 모아 두었다가 전송
+ * 서버 부담을 줄이려고 3건이 모이거나 가장 오래된 결과가 40초 지나면 묶어서 보냄
+ * (기록 제출 때 남은 결과는 함께 전송되므로 사라지지 않음) */
 let flushing = false;
-async function flush() {
+async function flush(force) {
   if (flushing || !S.sess || !S.queue.length || S.finished) return;
+  if (!force && S.queue.length < 3 && Date.now() - (S.queue[0].ts || 0) < 40000) return;
   flushing = true;
   const batch = S.queue.slice(0, 30);
   try {
@@ -296,13 +306,13 @@ async function flush() {
     if (e.code === 'VOID') return voided(e.message);
   } finally { flushing = false; updateNet(); }
 }
-setInterval(flush, 6000);
-window.addEventListener('online', () => { flush(); updateNet(); });
+setInterval(() => flush(false), 8000);
+window.addEventListener('online', () => { flush(true); updateNet(); });
 window.addEventListener('offline', updateNet);
 function updateNet() {
   const el = $('#net'); if (!el) return;
   const off = !navigator.onLine;
-  el.textContent = off ? '⚠️ 인터넷 연결 끊김 — 카드 풀이는 계속할 수 있어요' : (S.queue.length ? `저장 대기 ${S.queue.length}건 (자동으로 보냅니다)` : '✓ 모두 저장됨');
+  el.textContent = off ? '⚠️ 인터넷 연결 끊김 — 카드 풀이는 계속할 수 있어요' : (S.queue.length ? `휴대폰에 저장됨 ${S.queue.length}건 (잠시 뒤 자동 전송)` : '✓ 모두 저장됨');
 }
 
 /* ── 화면 도우미 ───────────────────────────────────────────── */
@@ -390,7 +400,7 @@ function mergeSession(sess) {
   // 아직 서버에 전송되지 않은 로컬 풀이 결과 유지
   Object.keys(local || {}).forEach(id => { if (local[id].c && !(sess.progress.cards[id] && sess.progress.cards[id].c)) sess.progress.cards[id] = local[id]; });
   S.sess = sess;
-  if (sess.progress.evalOpen && !S.evalOpen) S.evalOpen = { no: sess.progress.evalOpen.no, startAt: sess.progress.evalOpen.at, url: '' };
+  if (sess.progress.evalOpen) S.evalOpen = { no: sess.progress.evalOpen.no, startAt: sess.progress.evalOpen.at, url: sess.progress.evalOpen.url || (S.evalOpen && S.evalOpen.url) || '' };
   if (!sess.progress.evalOpen) S.evalOpen = null;
   save();
 }
@@ -788,7 +798,7 @@ function openQuiz(c) {
     if (c.ans.includes(h)) {
       S.sess.progress.cards[c.cardId] = { c: 1, w: S.wrong[c.cardId] || 0, h: S.hints[c.cardId] ? 1 : 0 };
       S.queue.push({ t: 'card', cardId: c.cardId, correct: true, wrong: S.wrong[c.cardId] || 0, hint: !!S.hints[c.cardId], ts: Date.now() });
-      save(); flush(); m.remove();
+      save(); flush(false); m.remove();
       if (navigator.vibrate) navigator.vibrate(80);
       toast('🎉 정답! 도감에 담았어요');
       if (EX.on) {
@@ -1018,7 +1028,7 @@ async function quitShared() {
 }
 
 // 다른 앱을 갔다 오면 저장 대기열 전송
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(true); });
 
 boot(false);
 </script>

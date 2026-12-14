@@ -58,6 +58,9 @@ td input,td select{padding:5px 7px}
 .bar i{display:block;height:100%;background:var(--gold)}
 .gcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
 .gcard h3{margin:0 0 4px}
+.gcard.picked{outline:3px solid var(--bad);outline-offset:-1px}
+.pick{display:flex;align-items:center;margin-right:2px}.pick input{width:18px;height:18px}
+.selbar{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0 10px}
 .zoneblk{border:1.5px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
 .zonehd{display:grid;grid-template-columns:60px 110px 1fr 120px 100px auto;gap:8px;align-items:center;background:#f8f5ec;padding:10px}
 @media(max-width:760px){.zonehd{grid-template-columns:1fr 1fr}}
@@ -239,26 +242,63 @@ async function renderHome() {
   clearInterval(timer);
   main.innerHTML = '<div class="box">불러오는 중…</div>';
   const d = await api('a_listGames');
-  const card = g => `<div class="gcard">
-      <div class="row"><span class="pill ${g.mode === 'class' ? 'blue' : 'gold'}">${g.mode === 'class' ? '수업' : '행사'}</span>
+  const card = g => `<div class="gcard" data-card="${g.gameId}">
+      <div class="row"><label class="pick" title="선택"><input type="checkbox" data-pick="${g.gameId}"></label><span class="pill ${g.mode === 'class' ? 'blue' : 'gold'}">${g.mode === 'class' ? '수업' : '행사'}</span>
       ${g.rehearsal ? '<span class="pill bad">시범 운영 중</span>' : ''}${g.open ? '' : '<span class="pill">닫힘</span>'}</div>
       <h3>${esc(g.title)}</h3>
       <div class="help">게임 코드 <span class="code">${g.gameId}</span>${A.role === 'admin' ? ' · ' + esc(g.owner) : ''}</div>
       <div class="help">${fmtDT(g.start)} ~ ${fmtDT(g.end)}</div>
       <div class="help">참여 ${g.joined}명 · 완주 ${g.done}명</div>
-      <div class="row mt"><button data-open="${g.gameId}">열기</button><button class="sec" data-copy="${g.gameId}">복제</button></div></div>`;
+      <div class="row mt"><button data-open="${g.gameId}">열기</button><button class="sec" data-copy="${g.gameId}">복제</button><span style="flex:1"></span><button class="danger mini" data-delone="${g.gameId}">삭제</button></div></div>`;
   main.innerHTML = `
     <div class="row"><h1 style="flex:1">게임 목록</h1><button class="gold" id="newG">＋ 새 게임 만들기</button></div>
+    ${d.mine.length ? `<div class="row selbar"><label class="sw" style="margin:0"><input type="checkbox" id="pickAll"> 전체 선택</label>
+      <span class="help" id="pickCnt">0개 선택</span><button class="danger" id="delSel" disabled>선택한 게임 삭제</button></div>` : ''}
     <div class="grid">${d.mine.map(card).join('') || '<div class="box">아직 만든 게임이 없습니다. [새 게임 만들기]를 눌러 시작하세요.</div>'}</div>
     ${d.others.length ? `<h2 class="mt">다른 선생님의 게임 <span class="help">(복제하여 내 게임으로 가져갈 수 있습니다. 작품·참가 기록은 복사되지 않습니다)</span></h2>
       <div class="box"><table><tr><th>게임 이름</th><th>만든 교사</th><th>유형</th><th></th></tr>
       ${d.others.map(g => `<tr><td>${esc(g.title)}</td><td>${esc(g.owner)}</td><td>${g.mode === 'class' ? '수업' : '행사'}</td><td class="right"><button class="mini sec" data-copy="${g.gameId}">복제</button></td></tr>`).join('')}</table></div>` : ''}`;
   $('#newG').onclick = () => openGame(null);
+  // 선택·삭제
+  const picks = () => [...main.querySelectorAll('[data-pick]')];
+  const chosen = () => picks().filter(x => x.checked).map(x => x.dataset.pick);
+  const syncSel = () => {
+    const n = chosen().length;
+    if ($('#pickCnt')) $('#pickCnt').textContent = n + '개 선택';
+    if ($('#delSel')) $('#delSel').disabled = !n;
+    if ($('#pickAll')) $('#pickAll').checked = n && n === picks().length;
+    picks().forEach(x => x.closest('.gcard').classList.toggle('picked', x.checked));
+  };
+  picks().forEach(x => x.onchange = syncSel);
+  if ($('#pickAll')) $('#pickAll').onchange = e => { picks().forEach(x => x.checked = e.target.checked); syncSel(); };
+  if ($('#delSel')) $('#delSel').onclick = () => deleteGames(chosen(), d.mine);
+  main.querySelectorAll('[data-delone]').forEach(b => b.onclick = () => deleteGames([b.dataset.delone], d.mine));
   main.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openGame(b.dataset.open));
   main.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     if (!await confirmBox('<h2>게임 복제</h2><p>설정·구역·카드를 복사해 내 게임으로 만듭니다. 작품과 참가 기록은 복사되지 않습니다.</p>', '복제')) return;
     const r = await api('a_copyGame', { gameId: b.dataset.copy }); toast('복제했습니다.'); openGame(r.gameId);
   });
+}
+
+/** 게임 삭제(1개 또는 여러 개) — '삭제'를 직접 입력해야 실행 */
+async function deleteGames(ids, list) {
+  if (!ids.length) return;
+  const items = ids.map(id => list.find(g => g.gameId === id)).filter(Boolean);
+  const withPeople = items.filter(g => g.joined > 0);
+  const m = modal(`<h2>게임 ${items.length}개 삭제</h2>
+    <ul style="max-height:180px;overflow:auto;margin:6px 0 10px;padding-left:20px">${items.map(g => `<li><b>${esc(g.title)}</b> <span class="help">(${g.gameId}${g.joined ? ` · 참여 ${g.joined}명` : ''})</span></li>`).join('')}</ul>
+    <p>게임과 함께 <b>구역·카드·작품 정보, 참가·풀이·평가 기록이 모두 지워지며 되돌릴 수 없습니다.</b></p>
+    ${withPeople.length ? `<p class="warn">⚠️ 참여 기록이 있는 게임이 ${withPeople.length}개 있습니다. 결과·통계가 필요하면 먼저 [⑥ 결과·시상], [⑦ 통계]에서 엑셀을 내려받아 두세요.</p>` : ''}
+    <p class="help">스프레드시트 자동 백업(최근 48시간)에는 남아 있으므로, 실수로 지운 경우 백업 파일에서 되살릴 수 있습니다.</p>
+    <label class="f">확인을 위해 <b>삭제</b>라고 입력하세요</label><input id="dc" autocomplete="off">
+    <div class="row mt" style="justify-content:flex-end"><button class="sec" id="dx">취소</button><button class="danger" id="do">삭제</button></div>`);
+  m.querySelector('#dx').onclick = () => m.remove();
+  m.querySelector('#do').onclick = async () => {
+    if (m.querySelector('#dc').value.trim() !== '삭제') return toast("'삭제'라고 정확히 입력해 주세요.");
+    const b = m.querySelector('#do'); b.disabled = true; b.textContent = '삭제하는 중…';
+    try { const r = await api('a_deleteGames', { gameIds: ids }); m.remove(); toast(`게임 ${r.removed}개를 삭제했습니다.`); renderHome(); }
+    catch (e) { b.disabled = false; b.textContent = '삭제'; }
+  };
 }
 
 /* =====================================================================
@@ -626,7 +666,7 @@ async function drawDash(el, gid, owner) {
       .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
     const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.evaluating ? '<span class="pill blue">작품 평가 중</span>' : '<span class="pill gold">진행 중</span>');
     el.innerHTML = `
-      <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}10초마다 자동 새로고침 · 마지막 갱신 ${fmtTime(Date.now())}</span>
+      <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}15초마다 자동 새로고침 · 마지막 갱신 ${fmtTime(Date.now())}</span>
         <button class="sec mini" id="dRef">지금 새로고침</button></div>
       <div class="g3 mt" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
         <div class="tile"><b>${c.joined}</b><span>참여</span></div><div class="tile"><b>${c.active}</b><span>진행 중</span></div>
@@ -653,7 +693,7 @@ async function drawDash(el, gid, owner) {
     });
   };
   await load();
-  clearInterval(timer); timer = setInterval(() => { if (!document.querySelector('.modal') && document.activeElement.id !== 'dQ') load(); }, 10000);
+  clearInterval(timer); timer = setInterval(() => { if (!document.querySelector('.modal') && document.activeElement.id !== 'dQ') load(); }, 15000);
 }
 
 /* ── ⑥ 결과·시상 ─────────────────────────────────────────── */
@@ -735,7 +775,7 @@ async function tabData() {
   const typed = async (title, msg) => { const m = modal(`<h2>${title}</h2><p>${msg}</p><p>확인을 위해 게임 이름 <b>${esc(g.title)}</b>을(를) 그대로 입력하세요.</p><input id="ty"><div class="row mt" style="justify-content:flex-end"><button class="sec" id="tx">취소</button><button class="danger" id="to">삭제</button></div>`);
     return new Promise(res => { m.querySelector('#tx').onclick = () => { m.remove(); res(false); }; m.querySelector('#to').onclick = () => { const ok = m.querySelector('#ty').value.trim() === g.title.trim(); if (!ok) return toast('게임 이름이 일치하지 않습니다.'); m.remove(); res(true); }; }); };
   $('#dPurge').onclick = async () => { if (!await typed('개인정보 일괄 삭제', '참가자 기록을 모두 지웁니다.')) return; await api('a_purge', { gameId: gid }); toast('개인정보를 삭제했습니다.'); };
-  $('#dDel').onclick = async () => { if (!await typed('게임 삭제', '게임과 관련된 모든 자료를 지웁니다.')) return; await api('a_deleteGame', { gameId: gid }); toast('게임을 삭제했습니다.'); renderHome(); };
+  $('#dDel').onclick = async () => { if (!await typed('게임 삭제', '게임과 관련된 모든 자료를 지웁니다.')) return; await api('a_deleteGames', { gameIds: [gid] }); toast('게임을 삭제했습니다.'); renderHome(); };
 }
 
 /* =====================================================================
