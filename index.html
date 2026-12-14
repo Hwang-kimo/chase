@@ -440,6 +440,7 @@ function renderIntro(errMsg) {
         <li>다른 사람의 정보로 참여하면 <b>기록이 무효 처리</b>되며, 사용한 기기가 기록됩니다.</li>
         <li>시작 전에 <b>휴대폰 충전 상태</b>를 확인하세요. 다른 기기로는 이어서 할 수 없습니다.</li>
         <li>숨은 카드를 모두 맞히고${g.worksCount ? ', 작품을 모두 평가하면' : '면'} 기록이 남습니다.</li>
+        <li>⏱️ 기록 시간은 <b>첫 번째 구역에 들어가는 순간</b>(현장 확인 코드 입력)부터 잽니다.${g.worksCount ? ' 작품 체험·평가 시간은 기록에서 빠집니다.' : ''}</li>
         <li>🚶 <b>걸으면서 화면을 보지 마세요.</b> 계단·복도에서는 멈춰 선 뒤 둘러보세요.</li>
       </ul>
     </div>
@@ -566,6 +567,7 @@ function renderHub() {
     <div class="prog"><i style="width:${pct}%"></i></div>
     <div class="sub">숨은 카드 ${k.cd} / ${k.ct}${k.wt ? ` · 작품 평가 ${k.wd} / ${k.wt}` : ''}</div>
     ${allDone ? `<div class="box center"><div class="big-emoji">🎉</div><h2>모든 미션을 마쳤어요!</h2><div>아래 버튼을 눌러 기록을 제출하세요.</div><button class="btn gold" id="hFinish">기록 제출하기</button></div>` : ''}
+    ${s.firstAt ? '' : '<div class="safety">⏱️ 아직 기록이 시작되지 않았습니다. <b>첫 번째 구역에 들어가는 순간</b>부터 시간을 잽니다.</div>'}
     <div class="safety">🚶 걸을 때는 휴대폰을 내리고, 멈춰 선 뒤 둘러보세요. 계단에서는 화면을 보지 마세요.</div>
     <div class="box"><h2>🗺️ 탐험 구역</h2><div class="sub">구역을 골라 들어가세요. ${S.game.scatter ? '번호는 나에게 추천하는 순서입니다(사람이 몰리지 않게 학생마다 다릅니다).' : ''}</div>${zones}</div>
     ${works}
@@ -594,6 +596,7 @@ async function enterZone(zid) {
     m.querySelector('#zy').onclick = async () => {
       const v = m.querySelector('#zc').value;
       if ((await sha256(zid + '|' + norm(v))) === z.codeHash) {
+        if (!await ensureBegun()) return;
         S.unlocked[zid] = 1; save(); m.remove();
         await askSensorPermission(); openExplore(z);
       } else m.querySelector('#zcm').textContent = '코드가 맞지 않습니다. 이 구역에 가서 확인해 주세요.';
@@ -601,8 +604,27 @@ async function enterZone(zid) {
     setTimeout(() => m.querySelector('#zc').focus(), 100);
     return;
   }
+  if (!await ensureBegun()) return;
   await askSensorPermission();
   openExplore(z);
+}
+
+/** 첫 구역에 들어가는 순간 서버에 '기록 시작'을 남김(처음 한 번만, 인터넷 연결 필요) */
+async function ensureBegun() {
+  if (S.sess.firstAt) return true;
+  const busy = modal('<div class="center"><div class="big-emoji">⏱️</div><h2>기록을 시작합니다</h2><div class="sub">잠시만 기다려 주세요.</div></div>');
+  try {
+    const r = await api('begin', { pid: S.sess.pid, token: S.sess.token }, { tries: 4 });
+    S.sess.firstAt = r.firstAt; save(); busy.remove();
+    toast('⏱️ 기록 시작! 지금부터 시간을 잽니다', 1800);
+    return true;
+  } catch (e) {
+    busy.remove();
+    if (e.code === 'VOID') { voided(e.message); return false; }
+    if (e.code === 'NOSESSION') { sessionGone(); return false; }
+    toast('첫 구역에 들어갈 때는 인터넷 연결이 필요합니다. 와이파이를 확인한 뒤 다시 시도해 주세요.', 3200);
+    return false;
+  }
 }
 
 /* =====================================================================

@@ -629,7 +629,8 @@ function tabPrint() {
       <li>휴대폰을 들고 <b>멈춰 선 채로 천천히 몸을 돌리며</b> 숨은 카드를 찾습니다. 레이더의 노란 점이 방향을 알려 줍니다.</li>
       <li>카드를 누르고 문제를 맞히면 <b>도감</b>에 모입니다. 틀리거나 힌트를 보면 10초 뒤에 다시 도전할 수 있습니다.</li>
       ${G.data.works.length ? '<li>학교 곳곳의 <b>바이브코딩 작품 QR</b>을 앱의 [작품 QR 찍기]로 찍고, 작품을 체험한 뒤 항목별로 평가합니다. 작품 평가 시간은 기록에서 빠집니다. 본인 작품은 평가하지 않습니다.</li>' : ''}
-      <li>모든 미션을 마치면 <b>[기록 제출하기]</b>를 누릅니다.</li></ol></div>
+      <li>모든 미션을 마치면 <b>[기록 제출하기]</b>를 누릅니다.</li>
+      <li>⏱️ 기록 시간은 <b>첫 번째 구역에 들어가는 순간</b>(현장 확인 코드 입력)부터 잽니다.</li></ol></div>
     <div class="c">${qrImg(link, 200)}<div style="font-size:12px">참여 QR</div></div></div>
     <h2 style="font-size:20px;margin-top:8mm">꼭 지켜 주세요</h2>
     <ul style="font-size:16px;line-height:1.8;padding-left:20px;margin:0">
@@ -683,9 +684,9 @@ async function drawDash(el, gid, owner) {
         ${owner ? `<div class="row mt"><label class="sw" style="margin:0"><input type="checkbox" id="rAll"> 보이는 학생 전체 선택</label>
           <button class="danger mini" id="rSel" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}명 기록 초기화</button>
           <span class="help">초기화: 기록을 완전히 지워 그 학생과 그 기기로 처음부터 다시 참여할 수 있게 합니다(시험·실수 처리용).</span></div>` : ''}
-        <div class="scroll mt"><table><tr>${owner ? '<th></th>' : ''}<th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
+        <div class="scroll mt"><table><tr>${owner ? '<th></th>' : ''}<th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>기록 시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
         ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${lab(p)}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
-          <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${fmtTime(p.startAt)}</td><td>${ago(p.lastSeen)}</td>
+          <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${p.firstAt ? fmtTime(p.firstAt) : '<span class="help">구역 입장 전</span>'}</td><td>${ago(p.lastSeen)}</td>
           <td><span class="code">${esc(p.device)}</span>${p.shared ? ' <span class="pill blue">공용</span>' : ''}</td>
           <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${lab(p)} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
         </table></div></div>`;
@@ -728,11 +729,11 @@ async function tabResults() {
   $('#tab').innerHTML = `
     <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span> <span class="pill">학생</span></h2>
       <button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
-      <div class="help">기록 = 시작부터 완주까지의 시간 − 작품 평가에 쓴 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
-      <div class="scroll mt"><table><tr><th>순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>평가 제외</th><th>완주 시각</th><th>상품 지급</th></tr>
+      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간 − 그 사이 작품 평가에 쓴 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
+      <div class="scroll mt"><table><tr><th>순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>평가 제외</th><th>기록 시작</th><th>완주 시각</th><th>상품 지급</th></tr>
       ${d.list.map(r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.grade}-${r.cls}-${r.num}</td><td>${esc(r.name)}</td>
-        <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.finishAt)}</td>
-        <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`).join('') || '<tr><td colspan="7" class="help">아직 완주자가 없습니다.</td></tr>'}
+        <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.firstAt || r.startAt)}</td><td>${fmtTime(r.finishAt)}</td>
+        <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`).join('') || '<tr><td colspan="8" class="help">아직 완주자가 없습니다.</td></tr>'}
       </table></div></div>
     <div class="box"><h2>교직원 완주자 <span class="pill">${d.staffList.length}명</span></h2>
       <div class="help">교직원은 학생 상품 순위에서 빠지고 이곳에 기록순으로 따로 표시됩니다.</div>
@@ -748,7 +749,7 @@ async function tabResults() {
   $('#tab').querySelectorAll('[data-ex]').forEach(x => x.onchange = async () => { try { await api('a_toggleEval', { gameId: gid, pid: x.dataset.ex, workNo: x.dataset.no, excluded: x.checked }); } catch (e) { x.checked = !x.checked; } });
   $('#rDl').onclick = async () => {
     const e = await api('a_export', { gameId: gid });
-    const rank = [['순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '평가 제외(초)', '완주 시각', '상품 대상', '상품 지급']].concat(d.list.map(r => [r.rank || '마감 후', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
+    const rank = [['순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '평가 제외(초)', '기록 시작(첫 구역 입장)', '완주 시각', '상품 대상', '상품 지급']].concat(d.list.map(r => [r.rank || '마감 후', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.firstAt || r.startAt).toLocaleString('ko-KR'), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
     const staffRank = [['순위', '이름', '기록', '기록(초)', '평가 제외(초)', '완주 시각']].concat(d.staffList.map(r => [r.rank || '마감 후', r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR')]));
     downloadXlsx({ '완주 순위(학생)': rank, '교직원 완주': staffRank, '참가자 전체': e.parts, '작품 평가': e.evals, '만족도': e.survey, '카드 풀이': e.answers }, `${G.data.game.title}_결과.xlsx`);
   };
