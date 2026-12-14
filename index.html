@@ -304,6 +304,7 @@ async function flush(force) {
     save();
   } catch (e) {
     if (e.code === 'VOID') return voided(e.message);
+    if (e.code === 'NOSESSION') return sessionGone();
   } finally { flushing = false; updateNet(); }
 }
 setInterval(() => flush(false), 8000);
@@ -403,6 +404,14 @@ function mergeSession(sess) {
   if (sess.progress.evalOpen) S.evalOpen = { no: sess.progress.evalOpen.no, startAt: sess.progress.evalOpen.at, url: sess.progress.evalOpen.url || (S.evalOpen && S.evalOpen.url) || '' };
   if (!sess.progress.evalOpen) S.evalOpen = null;
   save();
+}
+
+/** 운영 교사가 기록을 초기화한 경우: 저장된 진행 상태를 지우고 처음 화면으로 */
+function sessionGone() {
+  clearLocal(); closeExplore(); closeScanner();
+  document.querySelectorAll('.modal,.evalov').forEach(x => x.remove());
+  screenMsg('🔄', '참여 기록이 초기화되었습니다', '선생님이 기록을 초기화했습니다. 처음부터 다시 참여할 수 있습니다.',
+    `<button class="btn gold" onclick="location.href=location.pathname+'?g='+encodeURIComponent(GAME_ID)">처음 화면으로</button>`);
 }
 
 function voided(msg) {
@@ -886,6 +895,7 @@ async function startEvalByToken(tok) {
   } catch (e) {
     busy.remove();
     if (e.code === 'VOID') return voided(e.message);
+    if (e.code === 'NOSESSION') return sessionGone();
     toast(esc(e.message), 2800);
     renderHub();
   }
@@ -951,6 +961,7 @@ function openEval(ev) {
     } catch (e) {
       b.disabled = false; b.textContent = '평가 제출하기';
       if (e.code === 'VOID') return voided(e.message);
+      if (e.code === 'NOSESSION') return sessionGone();
       if (e.code === 'EVAL_RESTART') { S.evalOpen = null; save(); ov.remove(); renderHub(); }
       toast(esc(e.message), 2800);
     }
@@ -977,6 +988,7 @@ async function finish() {
       return renderDone(true);
     } catch (e) {
       if (e.code === 'VOID') return voided(e.message);
+      if (e.code === 'NOSESSION') return sessionGone();
       if (e.code === 'FINISHED') { S.finished = true; save(); return renderDone(false); }
       if (!e.network || ++tries >= 20) { if (b) { b.disabled = false; b.textContent = '기록 제출하기'; } return toast(esc(e.message), 3000); }
       if (b) b.textContent = '연결되는 곳으로 이동해 주세요… 자동으로 다시 시도합니다';

@@ -658,6 +658,7 @@ function tabPrint() {
 function tabDash() { drawDash($('#tab'), G.data.game.gameId, true); }
 async function drawDash(el, gid, owner) {
   let filter = '', st = 'all';
+  const picked = new Set(); // 초기화할 참가자(자동 새로고침 후에도 선택 유지)
   el.innerHTML = '<div class="box">불러오는 중…</div>';
   const load = async () => {
     let d; try { d = await api('a_dashboard', { gameId: gid }, true); } catch (e) { return; }
@@ -676,15 +677,35 @@ async function drawDash(el, gid, owner) {
       <div class="box"><div class="row"><h2 style="flex:1">참가자</h2>
         <select id="dSt" style="width:auto"><option value="all">전체</option><option value="active">진행 중</option><option value="done">완주</option><option value="void">무효</option><option value="reh">시범</option></select>
         <input id="dQ" placeholder="학년-반-번호 또는 이름 검색" style="width:240px" value="${esc(filter)}"></div>
-        <div class="scroll mt"><table><tr><th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
-        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}"><td>${p.grade}-${p.cls}-${p.num}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
+        ${owner ? `<div class="row mt"><label class="sw" style="margin:0"><input type="checkbox" id="rAll"> 보이는 학생 전체 선택</label>
+          <button class="danger mini" id="rSel" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}명 기록 초기화</button>
+          <span class="help">초기화: 기록을 완전히 지워 그 학생과 그 기기로 처음부터 다시 참여할 수 있게 합니다(시험·실수 처리용).</span></div>` : ''}
+        <div class="scroll mt"><table><tr>${owner ? '<th></th>' : ''}<th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
+        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${p.grade}-${p.cls}-${p.num}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
           <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${fmtTime(p.startAt)}</td><td>${ago(p.lastSeen)}</td>
           <td><span class="code">${esc(p.device)}</span>${p.shared ? ' <span class="pill blue">공용</span>' : ''}</td>
-          <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${p.grade}-${p.cls}-${p.num} ${esc(p.name)}">무효</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="help">해당하는 참가자가 없습니다.</td></tr>'}
+          <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${p.grade}-${p.cls}-${p.num} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
         </table></div></div>`;
     $('#dRef').onclick = load;
     $('#dSt').value = st; $('#dSt').onchange = e => { st = e.target.value; load(); };
     $('#dQ').onchange = e => { filter = e.target.value.trim(); load(); };
+    // 기록 초기화(게임 담당 교사·관리자 전용)
+    const who = pid => { const x = d.parts.find(q => q.pid === pid); return x ? `${x.grade}-${x.cls}-${x.num} ${x.name}` : pid; };
+    const doReset = async pids => {
+      if (!pids.length) return;
+      const names = pids.map(who);
+      if (!await confirmBox(`<h2>참가 기록 초기화(${pids.length}명)</h2>
+        <div style="max-height:160px;overflow:auto" class="help">${names.map(esc).join(', ')}</div>
+        <p>이 학생들의 참가·풀이·평가·만족도 기록을 <b>완전히 지웁니다.</b> 되돌릴 수 없습니다.<br>
+        초기화하면 같은 학생 정보와 같은 기기로 <b>처음부터 다시 참여</b>할 수 있습니다.</p>
+        <p class="help">타인 정보 도용 등 부정 참여에는 [무효]를 쓰십시오(기록과 기기 제한이 남음). 초기화는 시험 참여나 입력 실수를 바로잡을 때 씁니다.<br>
+        학생 휴대폰이 이 활동 화면을 열어 두고 있었다면 새로고침하면 처음 화면으로 돌아갑니다.</p>`, '초기화', true)) return;
+      try { const r = await api('a_resetParts', { gameId: gid, pids }); pids.forEach(x => picked.delete(x)); toast(`${r.removed}명의 기록을 초기화했습니다.`); load(); } catch (e) {}
+    };
+    el.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => doReset([b.dataset.reset]));
+    el.querySelectorAll('[data-rp]').forEach(x => x.onchange = () => { x.checked ? picked.add(x.dataset.rp) : picked.delete(x.dataset.rp); const b = $('#rSel'); if (b) { b.disabled = !picked.size; b.textContent = `선택한 ${picked.size}명 기록 초기화`; } });
+    const ra = $('#rAll'); if (ra) ra.onchange = e => { el.querySelectorAll('[data-rp]').forEach(x => { x.checked = e.target.checked; e.target.checked ? picked.add(x.dataset.rp) : picked.delete(x.dataset.rp); }); const b = $('#rSel'); b.disabled = !picked.size; b.textContent = `선택한 ${picked.size}명 기록 초기화`; };
+    const rs = $('#rSel'); if (rs) rs.onclick = () => doReset([...picked]);
     el.querySelectorAll('[data-void]').forEach(b => b.onclick = async () => {
       const m = modal(`<h2>기록 무효 처리</h2><p><b>${b.dataset.who}</b>의 참여 기록을 무효로 합니다.<br>무효가 되면 해당 학생 정보로 처음부터 다시 참여할 수 있게 됩니다. 되돌릴 수 없습니다.</p>
         <label class="f">사유</label><input id="vr" value="본인 확인 결과 타인의 정보 도용"><div class="row mt" style="justify-content:flex-end"><button class="sec" id="vx">취소</button><button class="danger" id="vo">무효 처리</button></div>`);
