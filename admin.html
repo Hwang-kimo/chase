@@ -615,7 +615,7 @@ function tabPrint() {
     <div style="font-size:18px;margin-top:10mm">이 구역에 들어갈 때 앱에 위 코드를 입력하세요.<br>🚶 멈춰 서서 주변을 둘러보세요.</div>${mk}</div>`).join(''));
   $('#p3').onclick = () => {
     const per = +$('#pLay').value, px = per === 1 ? 360 : per === 2 ? 250 : 190, fs = per === 1 ? 80 : per === 2 ? 52 : 38;
-    const items = G.data.works.slice().sort((a, b) => a.workNo - b.workNo).map(w => `<div class="it"><div style="font-size:${fs}px;font-weight:900">작품 ${w.workNo}</div>${qrImg(link + '&w=' + encodeURIComponent(w.token), px)}<div style="font-size:${per === 4 ? 13 : 17}px;font-weight:700">채집기 앱의 [📷 작품 QR 찍기]로 찍어 주세요</div></div>`);
+    const items = G.data.works.slice().sort((a, b) => a.workNo - b.workNo).map(w => `<div class="it"><div style="font-size:${fs}px;font-weight:900">작품 ${w.workNo}</div>${qrImg(link + '&w=' + encodeURIComponent(w.token), px)}<div style="font-size:${per === 4 ? 13 : 17}px;font-weight:700">휴대폰 카메라가 아닌, 미션 화면의 [📷 작품 QR 찍기]로 찍어 주세요</div></div>`);
     const pages = []; for (let i = 0; i < items.length; i += per) pages.push(`<div class="pg"><div class="wrap w${per}">${items.slice(i, i + per).join('')}</div>${mk}</div>`);
     printPage('작품 QR', pages.join(''), `.wrap{display:grid;gap:8mm;flex:1}.w1{grid-template-columns:1fr}.w2{grid-template-rows:1fr 1fr}.w4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
       .it{border:2px dashed #ccc;border-radius:6mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4mm;padding:4mm}`);

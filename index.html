@@ -392,7 +392,22 @@ async function boot(skipInApp) {
     else if (WORK_TOKEN) startEvalByToken(WORK_TOKEN);
     return;
   }
+  if (WORK_TOKEN) return renderWorkQrNotice();
   renderIntro();
+}
+
+/** 휴대폰 기본 카메라로 작품 QR을 찍었는데, 이 브라우저에 진행 중인 참여 기록이 없을 때 */
+function renderWorkQrNotice() {
+  const ua = navigator.userAgent || '';
+  const browser = /SamsungBrowser/i.test(ua) ? '삼성 인터넷' : /CriOS|Chrome/i.test(ua) ? '크롬' : /Safari/i.test(ua) ? '사파리' : '지금 브라우저';
+  screenMsg('🖥️', '작품 QR 코드입니다',
+    `작품 QR은 <b>미션 화면 안의 [📷 작품 QR 찍기]</b> 단추로 찍어야 평가할 수 있습니다.<br><br>
+     <div class="box" style="text-align:left;font-size:15px">
+     <b>이미 미션을 하고 있다면</b><br>처음 미션을 시작한 브라우저(앱)로 돌아가 [📷 작품 QR 찍기]를 눌러 주세요.
+     휴대폰 카메라로 찍으면 다른 브라우저가 열려 진행 기록이 보이지 않을 수 있습니다. (지금 열린 곳: ${browser})<br><br>
+     <b>아직 시작하지 않았다면</b><br>아래 단추를 눌러 미션을 먼저 시작해 주세요. 시작한 뒤 이 작품을 바로 평가할 수 있습니다.</div>`,
+    `<button class="btn gold" id="wqStart">미션 시작하기</button>`);
+  $('#wqStart').onclick = () => renderIntro();
 }
 
 function mergeSession(sess) {
