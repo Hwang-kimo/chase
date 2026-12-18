@@ -357,11 +357,11 @@ function tabSettings() {
       ${chk('sScatter', s.scatter, '혼잡 분산(학생마다 추천 순서 다르게)', '구역·작품 방문 순서를 학생마다 다르게 보여 줍니다.')}
       ${chk('sRoster', s.rosterCheck, '명렬 확인', '등록된 명렬과 학년·반·번호·이름이 일치해야 입장할 수 있습니다(명렬이 비어 있으면 확인하지 않음).')}
       <div class="g3"><div><label class="f">상품 인원(명)</label><input type="number" min="0" id="sPrize" value="${s.prizeCount}"></div>
-      <div><label class="f">작품 최소 체험 시간(초)</label><input type="number" min="0" id="sMin" value="${s.minViewSec}"></div>
-      <div><label class="f">작품당 시간 제외 상한(초)</label><input type="number" min="0" id="sCapS" value="${s.evalCapSec}"></div></div>
-      ${chk('sCap', s.evalCap, '작품당 시간 제외 상한 사용', '켜면 작품 하나에서 상한을 넘긴 시간은 총 시간에 더해집니다. 끄면 평가 시간 전부를 뺍니다.')}
+      <div class="hidden"><label class="f">작품 최소 체험 시간(초)</label><input type="number" min="0" id="sMin" value="${s.minViewSec}"></div>
+      <div class="hidden"><label class="f">작품당 시간 제외 상한(초)</label><input type="number" min="0" id="sCapS" value="${s.evalCapSec}"></div></div>
+      <div class="hidden">${chk('sCap', s.evalCap, '작품당 시간 제외 상한 사용', '')}</div>
     </div>
-    <div class="box"><h2>작품 평가 항목</h2><div class="help">각 항목은 별 1~5개로 평가합니다. 최대 6개.</div>
+    <div class="box hidden"><h2>작품 평가 항목</h2><div class="help">각 항목은 별 1~5개로 평가합니다. 최대 6개.</div>
       <div id="crit"></div><button class="sec mini mt" id="addCrit">＋ 항목 추가</button></div>
     <div class="box"><h2>완주 후 만족도(선택 응답)</h2><div class="help">😞~😄 5단계로 응답합니다. 비우면 묻지 않습니다. 최대 3문항.</div>
       ${[0, 1, 2].map(i => `<input class="mt sv" value="${esc(s.survey[i] || '')}" placeholder="문항 ${i + 1}">`).join('')}</div>
@@ -540,7 +540,8 @@ function drawWorks(check) {
   $('#tab').innerHTML = `
     <div class="box"><div class="row"><h2 style="flex:1">바이브코딩 작품 <span class="pill">${WK.length}편</span></h2>
       <button class="sec" id="wImp">엑셀로 일괄 등록</button><button class="sec" id="wChk">링크 일괄 점검</button><button class="sec" id="wAdd">＋ 작품 추가</button><button class="gold" id="wSave">저장</button></div>
-      <div class="help">이 정보는 <b>게임을 만든 교사(와 관리자)만</b> 볼 수 있습니다. 학생에게는 '작품 1', '작품 2'처럼 번호만 보입니다.<br>
+      <div class="help"><b>작품은 감상 전용입니다.</b> 작품 QR을 찍으면 미션 참여나 활동 기간과 관계없이 <b>누구나 언제든 바로 작품이 실행</b>되며, 미션 기록에는 들어가지 않습니다.<br>
+      작품명·제작자 정보는 게임을 만든 교사(와 관리자)만 볼 수 있고, 포스터에는 '작품 1', '작품 2'처럼 번호만 표시됩니다.<br>
       제작자는 <b>학년-반-번호</b>로 적고 여러 명이면 쉼표로 구분합니다(예: 3-2-15, 3-2-16). 제작자 본인은 자기 작품을 평가하지 않습니다.<br>
       작품 형식: <b>링크</b>(웹 주소) / <b>파일</b>(HTML 파일은 그대로 실행, PDF·이미지는 미리보기로 열림)</div></div>
     <div class="box scroll" style="padding:0"><table>
@@ -615,7 +616,7 @@ function tabPrint() {
     <div style="font-size:18px;margin-top:10mm">이 구역에 들어갈 때 앱에 위 코드를 입력하세요.<br>🚶 멈춰 서서 주변을 둘러보세요.</div>${mk}</div>`).join(''));
   $('#p3').onclick = () => {
     const per = +$('#pLay').value, px = per === 1 ? 360 : per === 2 ? 250 : 190, fs = per === 1 ? 80 : per === 2 ? 52 : 38;
-    const items = G.data.works.slice().sort((a, b) => a.workNo - b.workNo).map(w => `<div class="it"><div style="font-size:${fs}px;font-weight:900">작품 ${w.workNo}</div>${qrImg(link + '&w=' + encodeURIComponent(w.token), px)}<div style="font-size:${per === 4 ? 13 : 17}px;font-weight:700">휴대폰 카메라가 아닌, 미션 화면의 [📷 작품 QR 찍기]로 찍어 주세요</div></div>`);
+    const items = G.data.works.slice().sort((a, b) => a.workNo - b.workNo).map(w => `<div class="it"><div style="font-size:${fs}px;font-weight:900">작품 ${w.workNo}</div>${qrImg(link + '&w=' + encodeURIComponent(w.token), px)}<div style="font-size:${per === 4 ? 13 : 17}px;font-weight:700">휴대폰 카메라로 QR을 찍으면 작품이 바로 실행됩니다</div></div>`);
     const pages = []; for (let i = 0; i < items.length; i += per) pages.push(`<div class="pg"><div class="wrap w${per}">${items.slice(i, i + per).join('')}</div>${mk}</div>`);
     printPage('작품 QR', pages.join(''), `.wrap{display:grid;gap:8mm;flex:1}.w1{grid-template-columns:1fr}.w2{grid-template-rows:1fr 1fr}.w4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
       .it{border:2px dashed #ccc;border-radius:6mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4mm;padding:4mm}`);
@@ -628,7 +629,7 @@ function tabPrint() {
       <li><b>탐험 구역</b>을 골라 그 장소로 이동합니다.${s.siteCode ? ' 그곳에 붙은 <b>현장 확인 코드</b>를 입력합니다.' : ''}</li>
       <li>휴대폰을 들고 <b>멈춰 선 채로 천천히 몸을 돌리며</b> 숨은 카드를 찾습니다. 레이더의 노란 점이 방향을 알려 줍니다.</li>
       <li>카드를 누르고 문제를 맞히면 <b>도감</b>에 모입니다. 틀리거나 힌트를 보면 10초 뒤에 다시 도전할 수 있습니다.</li>
-      ${G.data.works.length ? '<li>학교 곳곳의 <b>바이브코딩 작품 QR</b>을 앱의 [작품 QR 찍기]로 찍고, 작품을 체험한 뒤 항목별로 평가합니다. 작품 평가 시간은 기록에서 빠집니다. 본인 작품은 평가하지 않습니다.</li>' : ''}
+      ${G.data.works.length ? '<li>(자유 감상) 학교 곳곳의 <b>바이브코딩 작품 QR</b>을 휴대폰 카메라로 찍으면 언제든 작품을 실행해 볼 수 있습니다. 미션 기록과는 관계없습니다.</li>' : ''}
       <li>모든 미션을 마치면 <b>[기록 제출하기]</b>를 누릅니다.</li>
       <li>⏱️ 기록 시간은 <b>첫 번째 구역에 들어가는 순간</b>(현장 확인 코드 입력)부터 잽니다.</li></ol></div>
     <div class="c">${qrImg(link, 200)}<div style="font-size:12px">참여 QR</div></div></div>
@@ -650,9 +651,9 @@ function tabPrint() {
     <tr><td>카메라가 안 켜짐</td><td>카카오톡 등 앱 안에서 열린 경우 크롬·사파리로 다시 열기. 브라우저 주소창의 카메라 권한을 '허용'으로 바꾸기. 그래도 안 되면 그림 배경으로 진행됩니다.</td></tr>
     <tr><td>휴대폰을 돌려도 카드가 안 움직임</td><td>탐색 화면 오른쪽 위 <b>[화면 끌기]</b>를 눌러 손가락으로 끌어 둘러보게 합니다. 아이폰은 첫 화면의 '동작 및 방향' 권한을 허용해야 합니다.</td></tr>
     <tr><td>현장 확인 코드를 모름</td><td>그 구역에 붙은 안내판을 보게 합니다. 코드를 알려 주지 마세요.</td></tr>
-    <tr><td>작품이 열리지 않음</td><td>와이파이 연결 확인 → [평가 취소] 후 다시 QR 찍기. 계속 안 되면 담당 교사에게 알리고 작품 번호를 메모합니다.</td></tr>
+    <tr><td>작품이 열리지 않음</td><td>와이파이 연결 확인 후 작품 QR을 다시 찍기. 계속 안 되면 담당 교사에게 알리고 작품 번호를 메모합니다. (작품 감상은 미션 기록과 관계없음)</td></tr>
     <tr><td>"기록 제출" 이 안 됨</td><td>와이파이가 잘 되는 곳으로 이동하면 자동으로 다시 시도됩니다. 화면을 닫지 않도록 안내합니다.</td></tr>
-    <tr><td>장난 평가·욕설</td><td>비속어는 자동으로 막힙니다. 모두 1점 등 의심 평가는 담당 교사가 결과 화면에서 집계 제외할 수 있습니다.</td></tr>
+    
     <tr><td>뛰거나 계단에서 화면을 보는 학생</td><td>즉시 멈추게 하고 안전 수칙을 다시 안내합니다. 앱도 빠르게 걸으면 경고를 띄웁니다.</td></tr>
     <tr><td>순위·상품 문의</td><td>학생 화면에는 "기록되었습니다"만 표시됩니다. 결과는 행사 후 담당 교사가 안내한다고 답합니다.</td></tr>
     </table>${mk}</div>`);
@@ -729,7 +730,7 @@ async function tabResults() {
   $('#tab').innerHTML = `
     <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span> <span class="pill">학생</span></h2>
       <button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
-      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간 − 그 사이 작품 평가에 쓴 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
+      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
       <div class="scroll mt"><table><tr><th>순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>평가 제외</th><th>기록 시작</th><th>완주 시각</th><th>상품 지급</th></tr>
       ${d.list.map(r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.grade}-${r.cls}-${r.num}</td><td>${esc(r.name)}</td>
         <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.firstAt || r.startAt)}</td><td>${fmtTime(r.finishAt)}</td>
@@ -767,12 +768,14 @@ async function tabStats() {
       <div class="tile"><b>${s.joined}</b><span>참여 인원${s.roster ? ` (재적 대비 ${pct(s.joined, s.roster)})` : ''}</span></div>
       <div class="tile"><b>${s.done}</b><span>완주 인원 (완주율 ${pct(s.done, s.joined)})</span></div>
       <div class="tile"><b>${fmtMs(s.avgMs)}</b><span>평균 기록</span></div><div class="tile"><b>${fmtMs(s.medMs)}</b><span>중앙값</span></div>
-      <div class="tile"><b>${s.evalCount}</b><span>작품 평가 수</span></div><div class="tile"><b>${s.surveyCount}</b><span>만족도 응답</span></div>
+      <div class="tile"><b>${s.viewCount}</b><span>작품 감상 수</span></div><div class="tile"><b>${s.surveyCount}</b><span>만족도 응답</span></div>
       <div class="tile"><b>${s.staffJoined}</b><span>교직원 참여${s.staffRoster ? ` (${pct(s.staffJoined, s.staffRoster)})` : ''} · 완주 ${s.staffDone}</span></div></div>
     <div class="help mt">참여·완주 인원과 기록 시간은 학생 기준이며, 교직원은 따로 표시합니다.</div>
     <div class="box"><h2>학년별 참여</h2><table><tr><th>학년</th><th>재적(명렬)</th><th>참여</th><th>참여율</th><th>완주</th><th>완주율</th></tr>
       ${d.grades.map(g => `<tr><td>${gradeKo(g.grade)}</td><td>${g.roster || '-'}</td><td>${g.joined}</td><td>${pct(g.joined, g.roster)}</td><td>${g.done}</td><td>${pct(g.done, g.joined)}</td></tr>`).join('')}</table></div>
-    <div class="box"><h2>작품별 평가</h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>학생 평가 수</th>${d.criteria.map(c => `<th>${esc(c)}</th>`).join('')}<th>학생 종합</th><th>교직원 평가 수</th><th>교직원 종합</th><th>소감</th></tr>
+    <div class="box"><h2>작품별 감상 수 <span class="help">(작품 QR로 실행한 횟수)</span></h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>감상 수</th></tr>
+      ${d.works.slice().sort((a, b) => b.views - a.views).map(w => `<tr><td>${w.workNo}</td><td>${esc(w.title)}</td><td>${esc(w.makers)}</td><td><b>${w.views}</b></td></tr>`).join('') || '<tr><td colspan="4" class="help">등록된 작품이 없습니다.</td></tr>'}</table></div></div>
+    <div class="box hidden"><h2>작품별 평가</h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>학생 평가 수</th>${d.criteria.map(c => `<th>${esc(c)}</th>`).join('')}<th>학생 종합</th><th>교직원 평가 수</th><th>교직원 종합</th><th>소감</th></tr>
       ${d.works.slice().sort((a, b) => b.total - a.total).map(w => `<tr><td>${w.workNo}</td><td>${esc(w.title)}</td><td>${esc(w.makers)}</td><td>${w.n}</td>${w.avgs.map(a => `<td>${a}</td>`).join('')}<td><b>${w.total}</b></td><td>${w.staffN}</td><td>${w.staffN ? w.staffTotal : '-'}</td>
         <td>${(w.comments.length + w.staffComments.length) ? `<button class="mini sec" data-cm="${w.workNo}">${w.comments.length + w.staffComments.length}개 보기</button>` : ''}</td></tr>`).join('')}</table></div></div>
     <div class="box"><h2>만족도</h2><table><tr><th>문항</th><th>응답 수</th><th>평균(5점)</th></tr>${d.survey.map(q => `<tr><td>${esc(q.q)}</td><td>${q.n}</td><td>${q.avg}</td></tr>`).join('')}</table></div>
@@ -780,10 +783,9 @@ async function tabStats() {
       ${d.cards.map(c => `<tr><td>${esc(c.zone)}</td><td>${esc(c.display)}</td><td>${TYPE_KO[c.type]}</td><td>${c.solved}</td><td>${c.wrong}</td><td>${c.hint}</td></tr>`).join('')}</table></div></div>`;
   $('#tab').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const w = d.works.find(x => x.workNo === +b.dataset.cm); const m = modal(`<h2>작품 ${w.workNo} 소감</h2><h3>학생</h3><ul>${w.comments.map(c => `<li>${esc(c)}</li>`).join('') || '<li class="help">없음</li>'}</ul>${w.staffComments.length ? `<h3>교직원</h3><ul>${w.staffComments.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}<button onclick="this.closest('.modal').remove()">닫기</button>`); });
   $('#sDl').onclick = () => downloadXlsx({
-    '요약': [['항목', '값'], ['게임', d.title], ['재적(명렬)', s.roster], ['참여 인원(학생)', s.joined], ['완주 인원(학생)', s.done], ['교직원 참여', s.staffJoined], ['교직원 완주', s.staffDone], ['완주율', pct(s.done, s.joined)], ['평균 기록', fmtMs(s.avgMs)], ['중앙값', fmtMs(s.medMs)], ['최고 기록', fmtMs(s.minMs)], ['작품 평가 수', s.evalCount], ['만족도 응답 수', s.surveyCount]],
+    '요약': [['항목', '값'], ['게임', d.title], ['재적(명렬)', s.roster], ['참여 인원(학생)', s.joined], ['완주 인원(학생)', s.done], ['교직원 참여', s.staffJoined], ['교직원 완주', s.staffDone], ['완주율', pct(s.done, s.joined)], ['평균 기록', fmtMs(s.avgMs)], ['중앙값', fmtMs(s.medMs)], ['최고 기록', fmtMs(s.minMs)], ['작품 감상 수', s.viewCount], ['만족도 응답 수', s.surveyCount]],
     '학년별 참여': [['학년', '재적', '참여', '참여율', '완주', '완주율']].concat(d.grades.map(g => [gradeKo(g.grade), g.roster, g.joined, pct(g.joined, g.roster), g.done, pct(g.done, g.joined)])),
-    '작품별 평가': [['번호', '작품명', '제작자', '학생 평가 수'].concat(d.criteria.map(c => '학생 ' + c)).concat(['학생 종합', '교직원 평가 수']).concat(d.criteria.map(c => '교직원 ' + c)).concat(['교직원 종합', '학생 소감', '교직원 소감'])]
-      .concat(d.works.map(w => [w.workNo, w.title, w.makers, w.n].concat(w.avgs).concat([w.total, w.staffN]).concat(w.staffAvgs).concat([w.staffN ? w.staffTotal : '', w.comments.join(' / '), w.staffComments.join(' / ')]))),
+    '작품별 감상 수': [['번호', '작품명', '제작자', '감상 수']].concat(d.works.map(w => [w.workNo, w.title, w.makers, w.views])),
     '만족도': [['문항', '응답 수', '평균']].concat(d.survey.map(q => [q.q, q.n, q.avg])),
     '카드별 풀이': [['구역', '카드', '종류', '맞힌 학생', '오답 합계', '힌트 사용']].concat(d.cards.map(c => [c.zone, c.display, TYPE_KO[c.type], c.solved, c.wrong, c.hint]))
   }, `${d.title}_통계.xlsx`);

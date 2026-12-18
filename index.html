@@ -363,6 +363,8 @@ function inAppCheck() {
  *  시작
  * ===================================================================== */
 async function boot(skipInApp) {
+  // 작품 QR(감상 전용): 미션 참여·기간과 관계없이 누구나 바로 작품 실행
+  if (WORK_TOKEN && GAME_ID && API_URL && !API_URL.includes('여기에')) return openWorkDirect();
   if (!skipInApp && inAppCheck()) return;
   if (!API_URL || API_URL.includes('여기에')) return screenMsg('⚙️', '설정이 필요합니다', 'config.js 파일에 서버 주소(API_URL)를 넣어 주세요.');
   if (!window.crypto || !crypto.subtle) return screenMsg('🔒', '보안 연결이 필요합니다', '주소가 https:// 로 시작하는지 확인해 주세요.');
@@ -394,6 +396,19 @@ async function boot(skipInApp) {
   }
   if (WORK_TOKEN) return renderWorkQrNotice();
   renderIntro();
+}
+
+/** 작품 QR → 작품 바로 열기 */
+async function openWorkDirect() {
+  screenMsg('🖥️', '작품을 여는 중입니다', '잠시만 기다려 주세요.');
+  try {
+    const r = await api('openWork', { gameId: GAME_ID, workToken: WORK_TOKEN }, { tries: 4 });
+    screenMsg('🖥️', `작품 ${r.workNo}`, '작품을 여는 중입니다. 화면이 바뀌지 않으면 아래 단추를 눌러 주세요.',
+      `<a class="btn gold" style="display:block;text-align:center;text-decoration:none" href="${esc(r.url)}">작품 ${r.workNo} 열기</a>`);
+    location.replace(r.url);
+  } catch (e) {
+    screenMsg('😥', '작품을 열지 못했습니다', esc(e.message), `<button class="btn" onclick="openWorkDirect()">다시 시도</button>`);
+  }
 }
 
 /** 휴대폰 기본 카메라로 작품 QR을 찍었는데, 이 브라우저에 진행 중인 참여 기록이 없을 때 */
