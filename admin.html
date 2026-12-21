@@ -64,7 +64,37 @@ td input,td select{padding:5px 7px}
 .zoneblk{border:1.5px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
 .zonehd{display:grid;grid-template-columns:60px 110px 1fr 120px 100px auto;gap:8px;align-items:center;background:#f8f5ec;padding:10px}
 @media(max-width:760px){.zonehd{grid-template-columns:1fr 1fr}}
-.crow{display:grid;grid-template-columns:70px 120px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.crow{display:grid;grid-template-columns:24px 70px 120px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line)}
+.crow.sel{background:#fff8e6}
+.selbar2{position:sticky;top:64px;z-index:5;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.selbar2 button{background:#fff;color:var(--ink)}
+/* 미리보기(학생 화면 흉내) */
+.phone{width:340px;max-width:100%;margin:0 auto;border:10px solid #222;border-radius:30px;overflow:hidden;background:#fffdf8}
+.phone .cam{height:200px;background:radial-gradient(circle at 50% 40%,#3b4766,#141a2b 70%);display:grid;place-items:center}
+.phone .hc{min-width:96px;min-height:96px;padding:10px;border-radius:18px;display:grid;place-items:center;text-align:center;background:rgba(255,253,248,.95);border:3px solid var(--gold);box-shadow:0 0 0 6px rgba(232,169,58,.25);font-weight:900;color:var(--ink)}
+.phone .hc.hanja{font-family:'Noto Serif KR',serif;font-size:56px;line-height:1}.phone .hc.hangul{font-size:28px;max-width:200px;word-break:keep-all}
+.phone .hc img{max-width:130px;max-height:130px;border-radius:10px}
+.phone .sh{padding:16px}
+.phone .qd{display:grid;place-items:center;min-height:90px}.phone .qd .hanja{font-family:'Noto Serif KR',serif;font-size:80px;font-weight:900}.phone .qd .hangul{font-size:34px;font-weight:900;text-align:center;word-break:keep-all}.phone .qd img{max-width:100%;max-height:180px;border-radius:12px}
+.phone .qt{font-size:17px;font-weight:900;text-align:center;margin:6px 0 10px}
+.phone .ch{padding:11px;border:2px solid var(--line);border-radius:10px;margin:6px 0;font-weight:700;background:#fff}
+.phone .in{border:2px solid var(--line);border-radius:10px;padding:11px;text-align:center;color:var(--mute);background:#fff}
+.phone .hb{background:#fff6e0;border-radius:10px;padding:9px;margin-top:8px;font-weight:700;font-size:14px}
+/* 대형 화면 */
+#bigscreen{position:fixed;inset:0;z-index:200;background:#141a2b;color:#fff;padding:3vh 4vw;overflow:auto;font-family:'Noto Sans KR',sans-serif}
+#bigscreen h1{font-size:5vh;margin:0}
+#bigscreen .bt{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw;margin:4vh 0}
+#bigscreen .bt div{background:#1f2a44;border-radius:2vh;padding:3vh;text-align:center}
+#bigscreen .bt b{display:block;font-size:12vh;line-height:1.1;color:var(--gold2)}
+#bigscreen .bt span{font-size:3vh;color:#c9d1e6}
+#bigscreen .zb{display:flex;align-items:center;gap:2vw;margin:1.6vh 0;font-size:3vh}
+#bigscreen .zb .bar{flex:1;height:3vh;background:#2c385a}
+#bigscreen .zb .bar i{background:linear-gradient(90deg,var(--gold),#f0c46a)}
+#bigscreen .cl{position:absolute;right:4vw;top:3vh;font-size:4vh;color:#c9d1e6}
+/* 명렬 편집 */
+.rt td input{padding:4px 6px}
+.rt tr.del td{opacity:.4;text-decoration:line-through}
+.rt tr.chg td{background:#fff8e6}
 .crow .disp{font-weight:900;font-size:20px}
 @media(max-width:760px){.crow{grid-template-columns:auto 1fr}.crow>span:last-child{grid-column:1/-1}}
 .zlegend{display:grid;grid-template-columns:60px 110px 1fr 120px 100px auto;gap:8px;font-size:12px;color:var(--mute);padding:0 10px}
@@ -401,7 +431,9 @@ function tabSettings() {
 const TYPE_KO = { hanja: '한자', hangul: '한글', image: '이미지' };
 const TYPE_EN = { '한자': 'hanja', '한글': 'hangul', '이미지': 'image', hanja: 'hanja', hangul: 'hangul', image: 'image' };
 let ZC = null;
+const ZSEL = new Set(); // 이동·복사할 카드 선택
 function tabZC() {
+  ZSEL.clear();
   ZC = { zones: JSON.parse(JSON.stringify(G.data.zones)), cards: JSON.parse(JSON.stringify(G.data.cards)) };
   drawZC();
 }
@@ -410,10 +442,11 @@ function drawZC() {
   const z = ZC.zones.slice().sort((a, b) => a.order - b.order);
   $('#tab').innerHTML = `
     <div class="box"><div class="row"><h2 style="flex:1">구역과 카드</h2>
-      <button class="sec" id="zImp">엑셀로 일괄 등록</button><button class="sec" id="zAdd">＋ 구역 추가</button><button class="gold" id="zSave">저장</button></div>
+      <button class="sec" id="zImp">엑셀로 일괄 등록</button><button class="sec" id="zDl">엑셀로 내려받기</button><button class="sec" id="zAdd">＋ 구역 추가</button><button class="gold" id="zSave">저장</button></div>
       <div class="help">구역마다 숨길 카드를 등록합니다. '학생당 출제 수'를 카드 수보다 적게 하면 학생마다 다른 카드가 무작위로 나옵니다(비우면 전부 출제).
       ${s.siteCode ? '현장 확인 코드는 그 장소에 붙여 둘 숫자입니다(비우면 코드 없이 입장).' : '현재 현장 확인 코드를 쓰지 않도록 설정되어 있습니다.'}<br>
       카드 배치 권고: <b>계단·출입문·좁은 통로 앞은 피하고</b>, 학생이 멈춰 서서 둘러볼 수 있는 넓은 곳을 구역으로 정하세요.</div></div>
+    ${ZSEL.size ? `<div class="selbar2"><b>카드 ${ZSEL.size}장 선택</b><button class="mini" id="zMove">다른 구역으로 이동</button><button class="mini" id="zCopy">다른 구역으로 복사</button><button class="mini" id="zSelX">선택 해제</button><span style="font-size:13px;opacity:.8">이동·복사 후 [저장]을 눌러야 반영됩니다.</span></div>` : ''}
     ${z.length ? '<div class="zlegend"><span>순서</span><span>층</span><span>구역 이름</span><span>확인 코드</span><span>학생당 출제 수</span><span></span></div>' : ''}
     ${z.map(zone => {
       const cs = ZC.cards.filter(c => c.zoneId === zone.zoneId);
@@ -424,14 +457,15 @@ function drawZC() {
           <input value="${esc(zone.name)}" data-zn="${zone.zoneId}" placeholder="구역 이름(예: 과학실 앞 복도)">
           <input value="${esc(zone.siteCode)}" data-zc="${zone.zoneId}" placeholder="확인 코드" ${s.siteCode ? '' : 'disabled'}>
           <input type="number" min="0" value="${zone.pick || ''}" data-zp="${zone.zoneId}" placeholder="출제 수">
-          <span class="row"><button class="mini" data-cadd="${zone.zoneId}">＋ 카드</button><button class="mini danger" data-zdel="${zone.zoneId}">구역 삭제</button></span>
+          <span class="row"><label class="sw" style="margin:0;font-size:13px" title="이 구역 카드 모두 선택"><input type="checkbox" data-zall="${zone.zoneId}" ${cs.length && cs.every(c => ZSEL.has(c.cardId)) ? 'checked' : ''}>전체</label><button class="mini" data-cadd="${zone.zoneId}">＋ 카드</button><button class="mini danger" data-zdel="${zone.zoneId}">구역 삭제</button></span>
         </div>
-        ${cs.map(c => `<div class="crow">
+        ${cs.map(c => `<div class="crow ${ZSEL.has(c.cardId) ? 'sel' : ''}">
+          <input type="checkbox" data-csel="${c.cardId}" ${ZSEL.has(c.cardId) ? 'checked' : ''}>
           <span class="pill">${TYPE_KO[c.type]}</span>
           <span class="disp ${c.type}">${c.type === 'image' ? (c.imageId ? `<img src="https://lh3.googleusercontent.com/d/${c.imageId}=w200">` : '<span class="warn">이미지 없음</span>') : esc(c.display)}</span>
           <span>${esc(c.question || (c.type === 'hanja' ? '이 한자의 뜻과 음은?' : '무엇일까요?'))}</span>
           <span><b>정답</b> ${esc(c.answers)}${c.qtype === 'choice' ? ' <span class="pill blue">객관식</span>' : ''}</span>
-          <span class="row"><button class="mini sec" data-cedit="${c.cardId}">수정</button><button class="mini danger" data-cdel="${c.cardId}">삭제</button></span></div>`).join('') || '<div class="crow help">카드가 없습니다.</div>'}
+          <span class="row"><button class="mini sec" data-cprev="${c.cardId}">미리보기</button><button class="mini sec" data-cmove="${c.cardId}">이동</button><button class="mini sec" data-ccopy="${c.cardId}">복사</button><button class="mini sec" data-cedit="${c.cardId}">수정</button><button class="mini danger" data-cdel="${c.cardId}">삭제</button></span></div>`).join('') || '<div class="crow help" style="display:block">카드가 없습니다.</div>'}
       </div>`;
     }).join('') || '<div class="box">구역이 없습니다. [구역 추가] 또는 [엑셀로 일괄 등록]을 눌러 시작하세요.</div>'}`;
   const bindZ = (attr, key, num) => $('#tab').querySelectorAll(`[data-${attr}]`).forEach(x => x.oninput = () => { const zz = ZC.zones.find(q => q.zoneId === x.dataset[attr]); zz[key] = num ? (+x.value || '') : x.value; dirty = true; });
@@ -445,11 +479,81 @@ function drawZC() {
   $('#tab').querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => editCard(ZC.cards.find(c => c.cardId === b.dataset.cedit)));
   $('#tab').querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { ZC.cards = ZC.cards.filter(c => c.cardId !== b.dataset.cdel); dirty = true; drawZC(); });
   $('#zImp').onclick = importZC;
+  // 선택
+  $('#tab').querySelectorAll('[data-csel]').forEach(x => x.onchange = () => { x.checked ? ZSEL.add(x.dataset.csel) : ZSEL.delete(x.dataset.csel); drawZC(); });
+  $('#tab').querySelectorAll('[data-zall]').forEach(x => x.onchange = () => { ZC.cards.filter(c => c.zoneId === x.dataset.zall).forEach(c => x.checked ? ZSEL.add(c.cardId) : ZSEL.delete(c.cardId)); drawZC(); });
+  const sx = $('#zSelX'); if (sx) sx.onclick = () => { ZSEL.clear(); drawZC(); };
+  const zm = $('#zMove'); if (zm) zm.onclick = () => moveCopy([...ZSEL], 'move');
+  const zc = $('#zCopy'); if (zc) zc.onclick = () => moveCopy([...ZSEL], 'copy');
+  $('#tab').querySelectorAll('[data-cmove]').forEach(b => b.onclick = () => moveCopy([b.dataset.cmove], 'move'));
+  $('#tab').querySelectorAll('[data-ccopy]').forEach(b => b.onclick = () => moveCopy([b.dataset.ccopy], 'copy'));
+  $('#tab').querySelectorAll('[data-cprev]').forEach(b => b.onclick = () => previewCard(ZC.cards.find(c => c.cardId === b.dataset.cprev)));
+  $('#zDl').onclick = downloadZC;
   $('#zSave').onclick = async () => {
     const noImg = ZC.cards.filter(c => c.type === 'image' && !c.imageId).length;
     if (noImg && !await confirmBox(`<h2>확인</h2><p>이미지가 없는 이미지 카드가 ${noImg}개 있습니다. 학생 화면에 그림이 나오지 않습니다. 그래도 저장할까요?</p>`, '저장')) return;
     try { const r = await api('a_saveZonesCards', { gameId: G.data.game.gameId, zones: ZC.zones, cards: ZC.cards }); dirty = false; toast(`저장했습니다. (구역 ${r.zones}개, 카드 ${r.cards}개)`); openGame(G.data.game.gameId, 'zc'); } catch (e) {}
   };
+}
+
+/** 카드 이동·복사(같은 게임의 다른 구역으로) */
+async function moveCopy(ids, mode) {
+  const cards = ids.map(id => ZC.cards.find(c => c.cardId === id)).filter(Boolean);
+  if (!cards.length) return;
+  const zones = ZC.zones.slice().sort((a, b) => a.order - b.order);
+  const zname = z => `${z.order}. ${z.floor ? z.floor + ' · ' : ''}${z.name || '(이름 없음)'}`;
+  const from = [...new Set(cards.map(c => c.zoneId))];
+  const m = modal(`<h2>카드 ${cards.length}장 ${mode === 'move' ? '이동' : '복사'}</h2>
+    <div class="help">${cards.slice(0, 8).map(c => esc(c.display || '(이미지)')).join(', ')}${cards.length > 8 ? ` 외 ${cards.length - 8}장` : ''}</div>
+    <label class="f">${mode === 'move' ? '옮길' : '복사해 넣을'} 구역</label>
+    <select id="mcZ">${zones.map(z => `<option value="${z.zoneId}" ${from.length === 1 && from[0] === z.zoneId ? 'disabled' : ''}>${esc(zname(z))}${from.length === 1 && from[0] === z.zoneId ? ' (현재 구역)' : ''}</option>`).join('')}</select>
+    <div class="help mt">${mode === 'copy' ? '정답·힌트·이미지까지 그대로 복사됩니다. 같은 구역 안에 복사본을 만들 수도 있습니다.' : '구역의 \'학생당 출제 수\'가 바뀐 카드 수에 맞는지 함께 확인해 주세요.'}</div>
+    <div class="row mt" style="justify-content:flex-end"><button class="sec" id="mcX">취소</button><button id="mcO">${mode === 'move' ? '이동' : '복사'}</button></div>`);
+  if (mode === 'copy') m.querySelectorAll('#mcZ option').forEach(o => { o.disabled = false; o.textContent = o.textContent.replace(' (현재 구역)', ''); });
+  const firstOk = [...m.querySelectorAll('#mcZ option')].find(o => !o.disabled); if (firstOk) m.querySelector('#mcZ').value = firstOk.value;
+  m.querySelector('#mcX').onclick = () => m.remove();
+  m.querySelector('#mcO').onclick = () => {
+    const to = m.querySelector('#mcZ').value; if (!to) return;
+    if (mode === 'move') cards.forEach(c => c.zoneId = to);
+    else cards.forEach(c => { const n = JSON.parse(JSON.stringify(c)); n.cardId = 'c' + Math.random().toString(36).slice(2, 10); n.zoneId = to; ZC.cards.push(n); });
+    ZSEL.clear(); dirty = true; m.remove(); drawZC();
+    const z = ZC.zones.find(q => q.zoneId === to);
+    toast(`${cards.length}장을 '${z.name}' 구역으로 ${mode === 'move' ? '옮겼' : '복사했'}습니다. [저장]을 눌러야 반영됩니다.`, 3500);
+  };
+}
+
+/** 학생 화면처럼 카드 미리보기 */
+function previewCard(c) {
+  if (!c) return;
+  const img = c.imageId ? `<img src="https://lh3.googleusercontent.com/d/${c.imageId}=w600" alt="">` : '<span class="warn">이미지 없음</span>';
+  const disp = c.type === 'image' ? img : `<div class="${c.type}">${esc(c.display)}</div>`;
+  const q = c.question || (c.type === 'hanja' ? '이 한자의 뜻과 음은 무엇일까요?' : '무엇일까요?');
+  const ch = c.qtype === 'choice' ? String(c.choices || '').split('|').map(x => x.trim()).filter(Boolean).sort(() => Math.random() - .5) : null;
+  const m = modal(`<h2>카드 미리보기</h2><div class="help">학생 휴대폰에 보이는 모습입니다. 선지 순서는 학생마다 섞여 나옵니다.</div>
+    <div class="phone mt">
+      <div class="cam"><div class="hc ${c.type}">${c.type === 'image' ? img : esc(c.display)}</div></div>
+      <div class="sh"><div class="qd">${disp}</div><div class="qt">${esc(q)}</div>
+        ${ch ? ch.map(x => `<div class="ch">${esc(x)}</div>`).join('') : '<div class="in">정답을 입력하세요</div>'}
+        ${c.hint ? `<div class="hb">💡 힌트: ${esc(c.hint)}</div>` : ''}</div></div>
+    <div class="box mt" style="font-size:14px"><b>정답(인정되는 답)</b>: ${String(c.answers || '').split('|').map(x => `<span class="pill ok">${esc(x.trim())}</span>`).join(' ')}
+      ${c.tts ? `<br><b>소리</b>: ${esc(c.tts)}` : ''}<div class="help">띄어쓰기·문장부호·대소문자는 무시하고 채점합니다.</div></div>
+    <div class="row mt" style="justify-content:flex-end">${'speechSynthesis' in window && (c.tts || c.type !== 'image') ? '<button class="sec" id="pvS">🔊 소리 듣기</button>' : ''}<button id="pvX">닫기</button></div>`);
+  m.querySelector('#pvX').onclick = () => m.remove();
+  const sb = m.querySelector('#pvS'); if (sb) sb.onclick = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(c.tts || c.display); u.lang = 'ko-KR'; u.rate = .9; speechSynthesis.speak(u); };
+}
+
+/** 구역·카드를 일괄 등록 양식 그대로 내려받기 */
+function downloadZC() {
+  if (dirty && !confirm('저장하지 않은 변경 사항도 함께 내려받습니다. 계속할까요?')) return;
+  const zones = ZC.zones.slice().sort((a, b) => a.order - b.order);
+  const noOf = {}; zones.forEach((z, i) => noOf[z.zoneId] = z.order || i + 1);
+  const zRows = zones.map((z, i) => [z.order || i + 1, z.floor, z.name, z.siteCode, z.pick || '']);
+  const cRows = ZC.cards.slice().sort((a, b) => (noOf[a.zoneId] || 0) - (noOf[b.zoneId] || 0)).map(c => [noOf[c.zoneId] || '', TYPE_KO[c.type], c.display, c.qtype === 'choice' ? '객관식' : '주관식', c.question, c.answers, c.choices, c.hint, c.tts, c.type === 'image' ? (c.imageId ? 'https://lh3.googleusercontent.com/d/' + c.imageId : '') : '']);
+  downloadXlsx({
+    '구역': [['구역번호', '층', '구역 이름', '현장 확인 코드', '학생당 출제 수']].concat(zRows),
+    '카드': [['구역번호', '종류(한자/한글/이미지)', '표시 내용', '문제 유형(주관식/객관식)', '질문', '정답(여러 개는 | 로 구분)', '선지(객관식, | 로 구분)', '힌트', '소리로 읽어 줄 말', '(참고) 이미지 주소']].concat(cRows)
+  }, `${G.data.game.title}_구역카드.xlsx`);
+  toast('내려받았습니다. 다시 올리면 이미지 카드의 이미지는 새로 올려야 합니다.', 3500);
 }
 
 function editCard(c0) {
@@ -672,20 +776,62 @@ function tabPrint() {
 }
 
 /* ── ⑤ 현황판 ────────────────────────────────────────────── */
+/** 오답·힌트가 많은 카드 고르기: 맞힌 사람 3명 이상 중 1인당 오답 2회 이상 또는 힌트 사용률 60% 이상 */
+function cardAlerts(cards) {
+  return (cards || []).filter(c => c.solved >= 3).map(c => {
+    const wpp = Math.round(c.wrong / c.solved * 10) / 10, hr = Math.round(c.hint / c.solved * 100);
+    const why = [wpp >= 2 ? '오답 많음' : '', hr >= 60 ? '힌트 많음' : ''].filter(Boolean).join(', ');
+    return Object.assign({}, c, { wpp, hr, why });
+  }).filter(c => c.why).sort((a, b) => b.wpp - a.wpp).slice(0, 8);
+}
+
+/** 📺 대형 화면(순위·이름 없이 참여 현황만 크게) */
+function bigScreen(gid) {
+  document.querySelectorAll('#bigscreen').forEach(x => x.remove());
+  const el = document.createElement('div'); el.id = 'bigscreen';
+  el.innerHTML = '<div style="font-size:4vh">불러오는 중…</div>';
+  document.body.appendChild(el);
+  try { el.requestFullscreen && el.requestFullscreen(); } catch (e) {}
+  let iv = 0;
+  const close = () => { clearInterval(iv); try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} el.remove(); };
+  const draw = async () => {
+    let d; try { d = await api('a_dashboard', { gameId: gid }, true); } catch (e) { return; }
+    const c = d.counts;
+    el.innerHTML = `<div class="cl">${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</div>
+      <div style="color:var(--gold2);font-size:3vh;font-weight:900">🧭 지금 우리 학교는</div><h1>${esc(d.title)}</h1>
+      <div class="bt"><div><b>${c.joined}</b><span>참여</span></div><div><b>${c.active}</b><span>탐험 중</span></div><div><b>${c.done}</b><span>미션 완료</span></div></div>
+      <div style="font-size:3.4vh;font-weight:900;margin-bottom:1vh">구역별 진행</div>
+      ${d.zones.map(z => `<div class="zb"><span style="width:30vw">${esc(z.name)}</span><div class="bar"><i style="width:${z.assigned ? Math.round(z.done / z.assigned * 100) : 0}%"></i></div><span style="width:10vw;text-align:right">${z.assigned ? Math.round(z.done / z.assigned * 100) : 0}%</span></div>`).join('')}
+      <div style="position:fixed;bottom:2vh;left:0;right:0;text-align:center;font-size:2vh;color:#8a93ad">화면을 누르거나 Esc를 누르면 닫힙니다 · 15초마다 자동 갱신</div>`;
+  };
+  el.onclick = close;
+  document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
+  draw(); iv = setInterval(() => { if (!document.body.contains(el)) return clearInterval(iv); draw(); }, 15000);
+}
+
 function tabDash() { drawDash($('#tab'), G.data.game.gameId, true); }
 async function drawDash(el, gid, owner) {
   let filter = '', st = 'all';
   const picked = new Set(); // 초기화할 참가자(자동 새로고침 후에도 선택 유지)
+  let alerts = [], alertsAt = 0;  // 확인이 필요한 카드(1분마다 갱신, 담당 교사·관리자만)
   el.innerHTML = '<div class="box">불러오는 중…</div>';
   const load = async () => {
     let d; try { d = await api('a_dashboard', { gameId: gid }, true); } catch (e) { return; }
+    if (owner && Date.now() - alertsAt > 60000) {
+      alertsAt = Date.now();
+      try { const st = await api('a_stats', { gameId: gid }, true); alerts = cardAlerts(st.cards); } catch (e) {}
+    }
     const c = d.counts;
     const rows = d.parts.filter(p => (st === 'all' || p.status === st || (st === 'reh' && p.rehearsal)) && (!filter || (`${lab(p)} ${p.name}`).includes(filter)))
       .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
     const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.evaluating ? '<span class="pill blue">작품 평가 중</span>' : '<span class="pill gold">진행 중</span>');
     el.innerHTML = `
       <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}15초마다 자동 새로고침 · 마지막 갱신 ${fmtTime(Date.now())}</span>
-        <button class="sec mini" id="dRef">지금 새로고침</button></div>
+        <button class="sec mini" id="dBig">📺 대형 화면</button><button class="sec mini" id="dRef">지금 새로고침</button></div>
+      ${alerts.length ? `<div class="box" style="border:2px solid var(--bad)"><h2>⚠️ 확인이 필요한 카드 <span class="help">(오답·힌트가 유난히 많은 카드, 1분마다 갱신)</span></h2>
+        <table><tr><th>구역</th><th>카드</th><th>맞힌 사람</th><th>1인당 오답</th><th>힌트 사용률</th><th>판단</th></tr>
+        ${alerts.map(a => `<tr><td>${esc(a.zone)}</td><td><b>${esc(a.display)}</b></td><td>${a.solved}</td><td>${a.wpp}</td><td>${a.hr}%</td><td class="warn">${a.why}</td></tr>`).join('')}</table>
+        <div class="help mt">정답 입력 실수(띄어쓰기 외 표기 차이, 빠진 유사 답)나 문제 오류가 없는지 [② 구역·카드]에서 확인하세요. 고친 정답은 학생이 화면을 새로고침하면 반영됩니다.</div></div>` : ''}
       <div class="g3 mt" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
         <div class="tile"><b>${c.joined}</b><span>참여</span></div><div class="tile"><b>${c.active}</b><span>진행 중</span></div>
         <div class="tile"><b style="color:var(--ok)">${c.done}</b><span>완주</span></div><div class="tile"><b>${c.quit}</b><span>중도 종료</span></div>
@@ -704,6 +850,7 @@ async function drawDash(el, gid, owner) {
           <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${lab(p)} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
         </table></div></div>`;
     $('#dRef').onclick = load;
+    $('#dBig').onclick = () => bigScreen(gid);
     $('#dSt').value = st; $('#dSt').onchange = e => { st = e.target.value; load(); };
     $('#dQ').onchange = e => { filter = e.target.value.trim(); load(); };
     // 기록 초기화(게임 담당 교사·관리자 전용)
@@ -772,8 +919,14 @@ async function tabResults() {
 async function tabStats() {
   const gid = G.data.game.gameId;
   $('#tab').innerHTML = '<div class="box">불러오는 중…</div>';
-  const d = await api('a_stats', { gameId: gid });
+  const [d, ro, db] = await Promise.all([api('a_stats', { gameId: gid }), api('a_roster', {}, true).catch(() => ({ rows: [] })), api('a_dashboard', { gameId: gid }, true).catch(() => ({ parts: [] }))]);
   const s = d.summary, pct = (a, b) => b ? Math.round(a / b * 1000) / 10 + '%' : '-';
+  // 학급별 참여(학생만, 시범·무효 제외)
+  const cls = {};
+  const key = (g, c) => g + '-' + c;
+  ro.rows.filter(r => r[0] !== '교직원').forEach(r => { const k = key(+r[0], +r[1]); cls[k] = cls[k] || { g: +r[0], c: +r[1], roster: 0, joined: 0, done: 0 }; cls[k].roster++; });
+  db.parts.filter(p => p.grade !== 9 && !p.rehearsal && p.status !== 'void').forEach(p => { const k = key(p.grade, p.cls); cls[k] = cls[k] || { g: p.grade, c: p.cls, roster: 0, joined: 0, done: 0 }; cls[k].joined++; if (p.status === 'done') cls[k].done++; });
+  const clsRows = Object.values(cls).sort((a, b) => a.g - b.g || a.c - b.c);
   $('#tab').innerHTML = `
     <div class="row"><span class="help" style="flex:1">시범·무효 기록은 제외한 통계입니다. 선도학교 결과보고서와 바이브코딩 시상 자료로 활용할 수 있습니다.</span><button class="gold" id="sDl">보고서용 엑셀 내려받기</button></div>
     <div class="g3 mt" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
@@ -785,6 +938,9 @@ async function tabStats() {
     <div class="help mt">참여·완주 인원과 기록 시간은 학생 기준이며, 교직원은 따로 표시합니다.</div>
     <div class="box"><h2>학년별 참여</h2><table><tr><th>학년</th><th>재적(명렬)</th><th>참여</th><th>참여율</th><th>완주</th><th>완주율</th></tr>
       ${d.grades.map(g => `<tr><td>${gradeKo(g.grade)}</td><td>${g.roster || '-'}</td><td>${g.joined}</td><td>${pct(g.joined, g.roster)}</td><td>${g.done}</td><td>${pct(g.done, g.joined)}</td></tr>`).join('')}</table></div>
+    <div class="box"><div class="row"><h2 style="flex:1">학급별 참여 <span class="help">(담임교사 독려용)</span></h2><button class="sec mini" id="sClsP">인쇄</button></div>
+      <div class="scroll"><table><tr><th>학년</th><th>반</th><th>재적</th><th>참여</th><th>참여율</th><th>완주</th><th>완주율</th></tr>
+      ${clsRows.map(r => `<tr><td>${r.g}</td><td>${r.c}</td><td>${r.roster || '-'}</td><td>${r.joined}</td><td>${pct(r.joined, r.roster)}</td><td>${r.done}</td><td>${pct(r.done, r.joined)}</td></tr>`).join('') || '<tr><td colspan="7" class="help">자료가 없습니다.</td></tr>'}</table></div></div>
     <div class="box"><h2>작품별 감상 수 <span class="help">(작품 QR로 실행한 횟수)</span></h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>감상 수</th></tr>
       ${d.works.slice().sort((a, b) => b.views - a.views).map(w => `<tr><td>${w.workNo}</td><td>${esc(w.title)}</td><td>${esc(w.makers)}</td><td><b>${w.views}</b></td></tr>`).join('') || '<tr><td colspan="4" class="help">등록된 작품이 없습니다.</td></tr>'}</table></div></div>
     <div class="box hidden"><h2>작품별 평가</h2><div class="scroll"><table><tr><th>번호</th><th>작품명</th><th>제작자</th><th>학생 평가 수</th>${d.criteria.map(c => `<th>${esc(c)}</th>`).join('')}<th>학생 종합</th><th>교직원 평가 수</th><th>교직원 종합</th><th>소감</th></tr>
@@ -794,8 +950,13 @@ async function tabStats() {
     <div class="box"><h2>카드별 풀이(오답 많은 순)</h2><div class="scroll"><table><tr><th>구역</th><th>카드</th><th>종류</th><th>맞힌 학생</th><th>오답 합계</th><th>힌트 사용</th></tr>
       ${d.cards.map(c => `<tr><td>${esc(c.zone)}</td><td>${esc(c.display)}</td><td>${TYPE_KO[c.type]}</td><td>${c.solved}</td><td>${c.wrong}</td><td>${c.hint}</td></tr>`).join('')}</table></div></div>`;
   $('#tab').querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const w = d.works.find(x => x.workNo === +b.dataset.cm); const m = modal(`<h2>작품 ${w.workNo} 소감</h2><h3>학생</h3><ul>${w.comments.map(c => `<li>${esc(c)}</li>`).join('') || '<li class="help">없음</li>'}</ul>${w.staffComments.length ? `<h3>교직원</h3><ul>${w.staffComments.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}<button onclick="this.closest('.modal').remove()">닫기</button>`); });
+  $('#sClsP').onclick = () => printPage('학급별 참여 현황', `<div class="pg"><h1>${esc(d.title)} · 학급별 참여 현황</h1><div>${new Date().toLocaleString('ko-KR')} 기준 · 학생(시범·무효 제외)</div>
+    <table border="1" cellpadding="6" style="width:100%;border-collapse:collapse;margin-top:6mm;font-size:14px;text-align:center"><tr style="background:#f3efe4"><th>학년</th><th>반</th><th>재적</th><th>참여</th><th>참여율</th><th>완주</th><th>완주율</th></tr>
+    ${clsRows.map(r => `<tr><td>${r.g}</td><td>${r.c}</td><td>${r.roster || '-'}</td><td>${r.joined}</td><td>${pct(r.joined, r.roster)}</td><td>${r.done}</td><td>${pct(r.done, r.joined)}</td></tr>`).join('')}</table>
+    <div class="mk">${esc(CFG.SCHOOL || '')} · ${esc(CFG.MAKER || '')}</div></div>`);
   $('#sDl').onclick = () => downloadXlsx({
     '요약': [['항목', '값'], ['게임', d.title], ['재적(명렬)', s.roster], ['참여 인원(학생)', s.joined], ['완주 인원(학생)', s.done], ['교직원 참여', s.staffJoined], ['교직원 완주', s.staffDone], ['완주율', pct(s.done, s.joined)], ['평균 기록', fmtMs(s.avgMs)], ['중앙값', fmtMs(s.medMs)], ['최고 기록', fmtMs(s.minMs)], ['작품 감상 수', s.viewCount], ['만족도 응답 수', s.surveyCount]],
+    '학급별 참여': [['학년', '반', '재적', '참여', '참여율', '완주', '완주율']].concat(clsRows.map(r => [r.g, r.c, r.roster, r.joined, pct(r.joined, r.roster), r.done, pct(r.done, r.joined)])),
     '학년별 참여': [['학년', '재적', '참여', '참여율', '완주', '완주율']].concat(d.grades.map(g => [gradeKo(g.grade), g.roster, g.joined, pct(g.joined, g.roster), g.done, pct(g.done, g.joined)])),
     '작품별 감상 수': [['번호', '작품명', '제작자', '감상 수']].concat(d.works.map(w => [w.workNo, w.title, w.makers, w.views])),
     '만족도': [['문항', '응답 수', '평균']].concat(d.survey.map(q => [q.q, q.n, q.avg])),
@@ -856,7 +1017,43 @@ async function renderRoster() {
       엑셀의 '명렬' 시트(학년 | 반 | 번호 | 이름)를 올리면 <b>기존 명렬을 통째로 바꿉니다.</b> 나이스에서 내려받은 명렬을 양식에 맞춰 붙여넣으세요.<br>
       <b>교직원</b>: 학년 칸에 <b>교직원</b>, 반 칸에 <b>구분</b>(교과·부서, 동명이인 구분용·선택), 번호는 비우고 이름을 적습니다. 예) 교직원 | 과학 | (빈칸) | 김민수</div>
       <div class="mt"><b>현재 ${d.count}명</b> ${Object.keys(by).sort((a, b) => a - b).map(k => `<span class="pill">${gradeKo(k)} ${by[k]}명</span>`).join(' ')}</div>
-      <div class="row mt"><button id="rUp">엑셀로 명렬 올리기</button><button class="sec" id="rDn">현재 명렬 내려받기</button></div></div>`;
+      <div class="row mt"><button id="rUp">엑셀로 명렬 올리기</button><button class="sec" id="rDn">현재 명렬 내려받기</button></div></div>
+    <div class="box"><div class="row"><h2 style="flex:1">명렬 보기·수정</h2>
+      <select id="rfG" style="width:auto"><option value="">전체</option>${Object.keys(by).sort((a, b) => a - b).map(k => `<option value="${k}">${gradeKo(k)}</option>`).join('')}</select>
+      <input id="rfQ" placeholder="반·이름 검색" style="width:180px">
+      <button class="sec" id="rAdd">＋ 학생 추가</button><button class="sec" id="rAddT">＋ 교직원 추가</button><button class="gold" id="rSave">변경 저장</button></div>
+      <div class="help">칸을 고친 뒤 [변경 저장]을 눌러야 반영됩니다. 교직원은 반 칸에 구분(교과·부서)을 적고 번호는 비웁니다. 삭제는 줄이 흐리게 표시되며, 저장할 때 지워집니다.</div>
+      <div class="scroll mt" style="max-height:600px"><table class="rt" id="rTbl"></table></div></div>`;
+  // 편집용 복사본: [학년, 반(구분), 번호, 이름, 상태]
+  const R = d.rows.map(r => ({ g: String(r[0]), c: String(r[1] || ''), n: String(r[2] || ''), name: String(r[3] || ''), st: '' }));
+  const drawR = () => {
+    const fg = $('#rfG').value, fq = $('#rfQ').value.trim();
+    const list = R.map((r, i) => ({ r, i })).filter(({ r }) => (!fg || (fg === '9' ? r.g === '교직원' : r.g === fg)) && (!fq || (r.c + ' ' + r.name).includes(fq)));
+    $('#rTbl').innerHTML = `<tr><th style="width:110px">학년</th><th style="width:130px">반(교직원: 구분)</th><th style="width:90px">번호</th><th>이름</th><th style="width:70px"></th></tr>` +
+      (list.slice(0, 1500).map(({ r, i }) => `<tr class="${r.st === 'del' ? 'del' : r.st ? 'chg' : ''}">
+        <td>${r.g === '교직원' ? '<b>교직원</b>' : `<input data-i="${i}" data-k="g" value="${esc(r.g)}">`}</td>
+        <td><input data-i="${i}" data-k="c" value="${esc(r.c)}"></td>
+        <td>${r.g === '교직원' ? '' : `<input data-i="${i}" data-k="n" value="${esc(r.n)}">`}</td>
+        <td><input data-i="${i}" data-k="name" value="${esc(r.name)}"></td>
+        <td><button class="mini ${r.st === 'del' ? 'sec' : 'danger'}" data-del="${i}">${r.st === 'del' ? '되살리기' : '삭제'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="help">해당하는 사람이 없습니다.</td></tr>');
+    $('#rTbl').querySelectorAll('[data-k]').forEach(x => x.oninput = () => { const r = R[+x.dataset.i]; r[x.dataset.k] = x.value.trim(); if (r.st !== 'new') r.st = 'chg'; x.closest('tr').className = 'chg'; dirty = true; });
+    $('#rTbl').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const r = R[+b.dataset.del]; r.st = r.st === 'del' ? 'chg' : 'del'; dirty = true; drawR(); });
+  };
+  $('#rfG').onchange = drawR; $('#rfQ').oninput = drawR;
+  $('#rAdd').onclick = () => { R.unshift({ g: '', c: '', n: '', name: '', st: 'new' }); $('#rfG').value = ''; $('#rfQ').value = ''; dirty = true; drawR(); };
+  $('#rAddT').onclick = () => { R.unshift({ g: '교직원', c: '', n: '', name: '', st: 'new' }); $('#rfG').value = ''; $('#rfQ').value = ''; dirty = true; drawR(); };
+  $('#rSave').onclick = async () => {
+    const keep = R.filter(r => r.st !== 'del' && (r.name || r.c || r.n || (r.g && r.g !== '교직원')));
+    const bad = keep.filter(r => !r.name || (r.g !== '교직원' && (!(+r.g) || !(+r.c) || !(+r.n))));
+    if (bad.length) return toast(`입력이 덜 된 줄이 ${bad.length}개 있습니다. 학생은 학년·반·번호·이름, 교직원은 이름이 필요합니다.`, 4000);
+    const seen = {}, dup = [];
+    keep.filter(r => r.g !== '교직원').forEach(r => { const k = `${+r.g}-${+r.c}-${+r.n}`; if (seen[k]) dup.push(k); seen[k] = 1; });
+    if (dup.length) return toast('학년-반-번호가 겹치는 학생이 있습니다: ' + dup.slice(0, 5).join(', '), 4000);
+    const del = R.filter(r => r.st === 'del').length, chg = R.filter(r => r.st === 'chg' || r.st === 'new').length;
+    if (!await confirmBox(`<h2>명렬 저장</h2><p>수정·추가 ${chg}명, 삭제 ${del}명을 반영하여 모두 ${keep.length}명으로 저장합니다.</p><p class="help">이미 참여한 학생의 기록은 바뀌지 않습니다.</p>`, '저장')) return;
+    try { const r = await api('a_saveRoster', { rows: keep.map(r => [r.g, r.c, r.g === '교직원' ? '' : r.n, r.name]) }); dirty = false; toast(`명렬 ${r.count}명을 저장했습니다.`); renderRoster(); } catch (e) {}
+  };
+  drawR();
   $('#rDn').onclick = () => downloadXlsx({ '명렬': [['학년', '반', '번호', '이름']].concat(d.rows) }, '명렬.xlsx');
   $('#rUp').onclick = async () => {
     const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
