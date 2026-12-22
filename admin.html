@@ -93,6 +93,15 @@ td input,td select{padding:5px 7px}
 #bigscreen .cl{position:absolute;right:4vw;top:3vh;font-size:4vh;color:#c9d1e6}
 /* 명렬 편집 */
 .rt td input{padding:4px 6px}
+.rgrid{display:grid;grid-template-columns:3fr 2fr;gap:12px;align-items:start}
+.rgrid.one{grid-template-columns:1fr}
+.rgrid>.box{margin:0}
+@media(max-width:1000px){.rgrid{grid-template-columns:1fr}}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border-radius:0;background:#fff;color:var(--ink);padding:7px 16px}
+.seg button.on{background:var(--ink);color:#fff}
+.rt td,.rt th{padding:6px 8px}
+.rt input[type=checkbox]{width:17px;height:17px}
 .rt tr.del td{opacity:.4;text-decoration:line-through}
 .rt tr.chg td{background:#fff8e6}
 .crow .disp{font-weight:900;font-size:20px}
@@ -164,6 +173,21 @@ async function api(action, data = {}, quiet) {
     }
   }
 }
+/** 화면을 다시 그릴 때 페이지 스크롤과 표(.scroll) 안의 스크롤 위치를 그대로 유지 */
+function setHTML(el, html) {
+  const y = window.scrollY;
+  const inner = [...el.querySelectorAll('.scroll')].map(x => x.scrollTop);
+  const outer = el.closest('.scroll'), oy = outer ? outer.scrollTop : 0;
+  el.innerHTML = html;
+  const restore = () => {
+    el.querySelectorAll('.scroll').forEach((x, i) => { if (inner[i]) x.scrollTop = inner[i]; });
+    if (outer) outer.scrollTop = oy;
+    window.scrollTo(0, y);
+  };
+  restore(); requestAnimationFrame(restore); setTimeout(restore, 300); // 이미지가 늦게 뜨는 경우까지
+}
+/** 저장 후 다시 불러올 때도 보던 위치 유지 */
+async function reopenKeep(gid, tab) { const y = window.scrollY; await openGame(gid, tab); window.scrollTo(0, y); setTimeout(() => window.scrollTo(0, y), 300); }
 function toast(msg, ms = 2600) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
 function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="mbox">${html}</div>`; document.body.appendChild(m); return m; }
 function confirmBox(html, ok = '확인', danger) {
@@ -440,7 +464,7 @@ function tabZC() {
 function drawZC() {
   const s = G.data.game.settings;
   const z = ZC.zones.slice().sort((a, b) => a.order - b.order);
-  $('#tab').innerHTML = `
+  setHTML($('#tab'), `
     <div class="box"><div class="row"><h2 style="flex:1">구역과 카드</h2>
       <button class="sec" id="zImp">엑셀로 일괄 등록</button><button class="sec" id="zDl">엑셀로 내려받기</button><button class="sec" id="zAdd">＋ 구역 추가</button><button class="gold" id="zSave">저장</button></div>
       <div class="help">구역마다 숨길 카드를 등록합니다. '학생당 출제 수'를 카드 수보다 적게 하면 학생마다 다른 카드가 무작위로 나옵니다(비우면 전부 출제).
@@ -467,7 +491,7 @@ function drawZC() {
           <span><b>정답</b> ${esc(c.answers)}${c.qtype === 'choice' ? ' <span class="pill blue">객관식</span>' : ''}</span>
           <span class="row"><button class="mini sec" data-cprev="${c.cardId}">미리보기</button><button class="mini sec" data-cmove="${c.cardId}">이동</button><button class="mini sec" data-ccopy="${c.cardId}">복사</button><button class="mini sec" data-cedit="${c.cardId}">수정</button><button class="mini danger" data-cdel="${c.cardId}">삭제</button></span></div>`).join('') || '<div class="crow help" style="display:block">카드가 없습니다.</div>'}
       </div>`;
-    }).join('') || '<div class="box">구역이 없습니다. [구역 추가] 또는 [엑셀로 일괄 등록]을 눌러 시작하세요.</div>'}`;
+    }).join('') || '<div class="box">구역이 없습니다. [구역 추가] 또는 [엑셀로 일괄 등록]을 눌러 시작하세요.</div>'}`);
   const bindZ = (attr, key, num) => $('#tab').querySelectorAll(`[data-${attr}]`).forEach(x => x.oninput = () => { const zz = ZC.zones.find(q => q.zoneId === x.dataset[attr]); zz[key] = num ? (+x.value || '') : x.value; dirty = true; });
   bindZ('zo', 'order', 1); bindZ('zf', 'floor'); bindZ('zn', 'name'); bindZ('zc', 'siteCode'); bindZ('zp', 'pick', 1);
   $('#zAdd').onclick = () => { const id = 'z' + Math.random().toString(36).slice(2, 8); ZC.zones.push({ zoneId: id, order: ZC.zones.length + 1, floor: '', name: '', siteCode: String(Math.floor(1000 + Math.random() * 9000)), pick: '' }); dirty = true; drawZC(); };
@@ -492,7 +516,7 @@ function drawZC() {
   $('#zSave').onclick = async () => {
     const noImg = ZC.cards.filter(c => c.type === 'image' && !c.imageId).length;
     if (noImg && !await confirmBox(`<h2>확인</h2><p>이미지가 없는 이미지 카드가 ${noImg}개 있습니다. 학생 화면에 그림이 나오지 않습니다. 그래도 저장할까요?</p>`, '저장')) return;
-    try { const r = await api('a_saveZonesCards', { gameId: G.data.game.gameId, zones: ZC.zones, cards: ZC.cards }); dirty = false; toast(`저장했습니다. (구역 ${r.zones}개, 카드 ${r.cards}개)`); openGame(G.data.game.gameId, 'zc'); } catch (e) {}
+    try { const r = await api('a_saveZonesCards', { gameId: G.data.game.gameId, zones: ZC.zones, cards: ZC.cards }); dirty = false; toast(`저장했습니다. (구역 ${r.zones}개, 카드 ${r.cards}개)`); reopenKeep(G.data.game.gameId, 'zc'); } catch (e) {}
   };
 }
 
@@ -641,7 +665,7 @@ async function importZC() {
 let WK = null;
 function tabWorks() { WK = JSON.parse(JSON.stringify(G.data.works)); drawWorks(); }
 function drawWorks(check) {
-  $('#tab').innerHTML = `
+  setHTML($('#tab'), `
     <div class="box"><div class="row"><h2 style="flex:1">바이브코딩 작품 <span class="pill">${WK.length}편</span></h2>
       <button class="sec" id="wImp">엑셀로 일괄 등록</button><button class="sec" id="wDl">엑셀로 내려받기</button><button class="sec" id="wChk">링크 일괄 점검</button><button class="sec" id="wAdd">＋ 작품 추가</button><button class="gold" id="wSave">저장</button></div>
       <div class="help"><b>작품은 감상 전용입니다.</b> 작품 QR을 찍으면 미션 참여나 활동 기간과 관계없이 <b>누구나 언제든 바로 작품이 실행</b>되며, 미션 기록에는 들어가지 않습니다.<br>
@@ -659,7 +683,7 @@ function drawWorks(check) {
           : `<span class="row">${w.fileId ? `<span class="pill ok">${w.kind === 'html' ? 'HTML' : '파일'} 올림</span>` : '<span class="warn">파일 없음</span>'}<button class="mini sec" data-up="${i}">파일 올리기</button></span>`}</td>
         <td>${check && check[w.workNo] ? `<span class="pill ${check[w.workNo].ok ? 'ok' : 'bad'}">${esc(check[w.workNo].note)}</span>` : ''}</td>
         <td><button class="mini danger" data-del="${i}">삭제</button></td></tr>`).join('') || '<tr><td colspan="7" class="help">등록된 작품이 없습니다.</td></tr>'}
-    </table></div>`;
+    </table></div>`);
   $('#tab').querySelectorAll('[data-k]').forEach(x => x.oninput = x.onchange = () => {
     const w = WK[+x.dataset.i], k = x.dataset.k;
     if (k === 'kind') { w.kind = x.value === 'link' ? 'link' : (w.kind === 'html' ? 'html' : 'file'); dirty = true; return drawWorks(check); }
@@ -704,7 +728,7 @@ function drawWorks(check) {
     const bad = r.filter(x => !x.ok).length; toast(bad ? `확인이 필요한 작품이 ${bad}편 있습니다. 학교 와이파이에서 직접 열어 보세요.` : '모든 작품이 정상입니다.', 4000);
   };
   $('#wSave').onclick = async () => {
-    try { const r = await api('a_saveWorks', { gameId: G.data.game.gameId, works: WK }); dirty = false; toast(`저장했습니다. (${r.count}편)`); openGame(G.data.game.gameId, 'works'); } catch (e) {}
+    try { const r = await api('a_saveWorks', { gameId: G.data.game.gameId, works: WK }); dirty = false; toast(`저장했습니다. (${r.count}편)`); reopenKeep(G.data.game.gameId, 'works'); } catch (e) {}
   };
 }
 
@@ -814,6 +838,7 @@ async function drawDash(el, gid, owner) {
   let filter = '', st = 'all';
   const picked = new Set(); // 초기화할 참가자(자동 새로고침 후에도 선택 유지)
   let alerts = [], alertsAt = 0;  // 확인이 필요한 카드(1분마다 갱신, 담당 교사·관리자만)
+  let paused = false;             // 자동 새로고침 멈춤
   el.innerHTML = '<div class="box">불러오는 중…</div>';
   const load = async () => {
     let d; try { d = await api('a_dashboard', { gameId: gid }, true); } catch (e) { return; }
@@ -825,9 +850,9 @@ async function drawDash(el, gid, owner) {
     const rows = d.parts.filter(p => (st === 'all' || p.status === st || (st === 'reh' && p.rehearsal)) && (!filter || (`${lab(p)} ${p.name}`).includes(filter)))
       .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
     const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.evaluating ? '<span class="pill blue">작품 평가 중</span>' : '<span class="pill gold">진행 중</span>');
-    el.innerHTML = `
-      <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}15초마다 자동 새로고침 · 마지막 갱신 ${fmtTime(Date.now())}</span>
-        <button class="sec mini" id="dBig">📺 대형 화면</button><button class="sec mini" id="dRef">지금 새로고침</button></div>
+    setHTML(el, `
+      <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}${paused ? '<b class="warn">자동 새로고침 멈춤</b>' : picked.size ? '<b>학생을 고르는 동안 자동 새로고침을 잠시 멈춥니다</b>' : '15초마다 자동 새로고침'} · 마지막 갱신 ${fmtTime(Date.now())}</span>
+        <button class="sec mini" id="dPause">${paused ? '▶ 자동 새로고침 켜기' : '⏸ 자동 새로고침 멈춤'}</button><button class="sec mini" id="dBig">📺 대형 화면</button><button class="sec mini" id="dRef">지금 새로고침</button></div>
       ${alerts.length ? `<div class="box" style="border:2px solid var(--bad)"><h2>⚠️ 확인이 필요한 카드 <span class="help">(오답·힌트가 유난히 많은 카드, 1분마다 갱신)</span></h2>
         <table><tr><th>구역</th><th>카드</th><th>맞힌 사람</th><th>1인당 오답</th><th>힌트 사용률</th><th>판단</th></tr>
         ${alerts.map(a => `<tr><td>${esc(a.zone)}</td><td><b>${esc(a.display)}</b></td><td>${a.solved}</td><td>${a.wpp}</td><td>${a.hr}%</td><td class="warn">${a.why}</td></tr>`).join('')}</table>
@@ -848,8 +873,9 @@ async function drawDash(el, gid, owner) {
           <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${p.firstAt ? fmtTime(p.firstAt) : '<span class="help">구역 입장 전</span>'}</td><td>${ago(p.lastSeen)}</td>
           <td><span class="code">${esc(p.device)}</span>${p.shared ? ' <span class="pill blue">공용</span>' : ''}</td>
           <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${lab(p)} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
-        </table></div></div>`;
+        </table></div></div>`);
     $('#dRef').onclick = load;
+    $('#dPause').onclick = () => { paused = !paused; load(); };
     $('#dBig').onclick = () => bigScreen(gid);
     $('#dSt').value = st; $('#dSt').onchange = e => { st = e.target.value; load(); };
     $('#dQ').onchange = e => { filter = e.target.value.trim(); load(); };
@@ -878,7 +904,11 @@ async function drawDash(el, gid, owner) {
     });
   };
   await load();
-  clearInterval(timer); timer = setInterval(() => { if (!document.querySelector('.modal') && document.activeElement.id !== 'dQ') load(); }, 15000);
+  clearInterval(timer); timer = setInterval(() => {
+    // 창이 열려 있거나, 검색 중이거나, 학생을 고르는 중이거나, 멈춤 상태면 건너뜀
+    if (paused || picked.size || document.querySelector('.modal') || document.activeElement.id === 'dQ' || document.hidden) return;
+    load();
+  }, 15000);
 }
 
 /* ── ⑥ 결과·시상 ─────────────────────────────────────────── */
@@ -1010,60 +1040,186 @@ function renderOp() {
  * ===================================================================== */
 async function renderRoster() {
   clearInterval(timer);
+  main.innerHTML = '<div class="box">불러오는 중…</div>';
   const d = await api('a_roster');
-  const by = {}; d.rows.forEach(r => { const k = r[0] === '교직원' ? 9 : +r[0]; by[k] = (by[k] || 0) + 1; });
+  // 편집용 목록(학생·교직원 분리)
+  let uid = 0;
+  const STU = [], STF = [];
+  d.rows.forEach(r => {
+    if (String(r[0]) === '교직원') STF.push({ id: ++uid, dept: String(r[1] || ''), name: String(r[3] || '') });
+    else STU.push({ id: ++uid, g: +r[0] || '', c: +r[1] || '', n: +r[2] || '', name: String(r[3] || '') });
+  });
+  const selS = new Set(), selT = new Set();
+  const F = { view: 'all', g: '', c: '', qs: '', qt: '' };
+  const sortS = () => STU.sort((a, b) => a.g - b.g || a.c - b.c || a.n - b.n);
+  const sortT = () => STF.sort((a, b) => a.dept.localeCompare(b.dept, 'ko') || a.name.localeCompare(b.name, 'ko'));
+
   main.innerHTML = `<h1>학교 명렬</h1>
-    <div class="box"><div class="help">모든 게임이 함께 쓰는 명렬입니다. 학생이 입장할 때 학년·반·번호·이름이 이 명렬과 일치하는지 확인하고, 통계의 학년별 참여율 계산에 씁니다.<br>
-      엑셀의 '명렬' 시트(학년 | 반 | 번호 | 이름)를 올리면 <b>기존 명렬을 통째로 바꿉니다.</b> 나이스에서 내려받은 명렬을 양식에 맞춰 붙여넣으세요.<br>
-      <b>교직원</b>: 학년 칸에 <b>교직원</b>, 반 칸에 <b>구분</b>(교과·부서, 동명이인 구분용·선택), 번호는 비우고 이름을 적습니다. 예) 교직원 | 과학 | (빈칸) | 김민수</div>
-      <div class="mt"><b>현재 ${d.count}명</b> ${Object.keys(by).sort((a, b) => a - b).map(k => `<span class="pill">${gradeKo(k)} ${by[k]}명</span>`).join(' ')}</div>
-      <div class="row mt"><button id="rUp">엑셀로 명렬 올리기</button><button class="sec" id="rDn">현재 명렬 내려받기</button></div></div>
-    <div class="box"><div class="row"><h2 style="flex:1">명렬 보기·수정</h2>
-      <select id="rfG" style="width:auto"><option value="">전체</option>${Object.keys(by).sort((a, b) => a - b).map(k => `<option value="${k}">${gradeKo(k)}</option>`).join('')}</select>
-      <input id="rfQ" placeholder="반·이름 검색" style="width:180px">
-      <button class="sec" id="rAdd">＋ 학생 추가</button><button class="sec" id="rAddT">＋ 교직원 추가</button><button class="gold" id="rSave">변경 저장</button></div>
-      <div class="help">칸을 고친 뒤 [변경 저장]을 눌러야 반영됩니다. 교직원은 반 칸에 구분(교과·부서)을 적고 번호는 비웁니다. 삭제는 줄이 흐리게 표시되며, 저장할 때 지워집니다.</div>
-      <div class="scroll mt" style="max-height:600px"><table class="rt" id="rTbl"></table></div></div>`;
-  // 편집용 복사본: [학년, 반(구분), 번호, 이름, 상태]
-  const R = d.rows.map(r => ({ g: String(r[0]), c: String(r[1] || ''), n: String(r[2] || ''), name: String(r[3] || ''), st: '' }));
-  const drawR = () => {
-    const fg = $('#rfG').value, fq = $('#rfQ').value.trim();
-    const list = R.map((r, i) => ({ r, i })).filter(({ r }) => (!fg || (fg === '9' ? r.g === '교직원' : r.g === fg)) && (!fq || (r.c + ' ' + r.name).includes(fq)));
-    $('#rTbl').innerHTML = `<tr><th style="width:110px">학년</th><th style="width:130px">반(교직원: 구분)</th><th style="width:90px">번호</th><th>이름</th><th style="width:70px"></th></tr>` +
-      (list.slice(0, 1500).map(({ r, i }) => `<tr class="${r.st === 'del' ? 'del' : r.st ? 'chg' : ''}">
-        <td>${r.g === '교직원' ? '<b>교직원</b>' : `<input data-i="${i}" data-k="g" value="${esc(r.g)}">`}</td>
-        <td><input data-i="${i}" data-k="c" value="${esc(r.c)}"></td>
-        <td>${r.g === '교직원' ? '' : `<input data-i="${i}" data-k="n" value="${esc(r.n)}">`}</td>
-        <td><input data-i="${i}" data-k="name" value="${esc(r.name)}"></td>
-        <td><button class="mini ${r.st === 'del' ? 'sec' : 'danger'}" data-del="${i}">${r.st === 'del' ? '되살리기' : '삭제'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="help">해당하는 사람이 없습니다.</td></tr>');
-    $('#rTbl').querySelectorAll('[data-k]').forEach(x => x.oninput = () => { const r = R[+x.dataset.i]; r[x.dataset.k] = x.value.trim(); if (r.st !== 'new') r.st = 'chg'; x.closest('tr').className = 'chg'; dirty = true; });
-    $('#rTbl').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const r = R[+b.dataset.del]; r.st = r.st === 'del' ? 'chg' : 'del'; dirty = true; drawR(); });
+    <div class="box"><div class="row"><div class="help" style="flex:1">모든 게임이 함께 쓰는 명렬입니다. 입장할 때 학년·반·번호·이름(교직원은 이름)이 이 명렬과 일치하는지 확인하고, 통계의 참여율 계산에 씁니다.<br>
+      왼쪽 체크 상자로 한 명 또는 여러 명을 골라 <b>수정·삭제</b>할 수 있습니다. 바꾼 내용은 바로 저장됩니다. 이미 참여한 기록은 바뀌지 않습니다.</div>
+      <button class="sec" id="rUp">엑셀로 전체 바꾸기</button><button class="sec" id="rDn">엑셀로 내려받기</button></div>
+      <div class="row mt rfbar">
+        <span class="seg"><button data-v="all">전체</button><button data-v="stu">학생만</button><button data-v="stf">교직원만</button></span>
+        <span id="rCnt" class="help"></span>
+      </div></div>
+    <div class="rgrid">
+      <section class="box" id="pS">
+        <div class="row"><h2 style="flex:1">👩‍🎓 학생 <span class="pill" id="cS"></span></h2>
+          <select id="fG" style="width:auto"></select><select id="fC" style="width:auto"></select>
+          <input id="fQS" placeholder="이름 검색" style="width:130px"></div>
+        <div class="row mt"><button class="mini gold" id="aS">＋ 학생 추가</button>
+          <button class="mini sec" id="eS" disabled>선택 수정</button><button class="mini danger" id="dS" disabled>선택 삭제</button><span class="help" id="sS"></span></div>
+        <div class="scroll mt" style="max-height:62vh"><table class="rt" id="tS"></table></div>
+      </section>
+      <section class="box" id="pT">
+        <div class="row"><h2 style="flex:1">🧑‍🏫 교직원 <span class="pill" id="cT"></span></h2>
+          <input id="fQT" placeholder="구분·이름 검색" style="width:150px"></div>
+        <div class="row mt"><button class="mini gold" id="aT">＋ 교직원 추가</button>
+          <button class="mini sec" id="eT" disabled>선택 수정</button><button class="mini danger" id="dT" disabled>선택 삭제</button><span class="help" id="sT"></span></div>
+        <div class="scroll mt" style="max-height:62vh"><table class="rt" id="tT"></table></div>
+      </section>
+    </div>`;
+
+  // 저장(명렬 전체를 서버에 다시 씀)
+  const save = async msg => {
+    const rows = sortS().map(r => [r.g, r.c, r.n, r.name]).concat(sortT().map(r => ['교직원', r.dept, '', r.name]));
+    try { await api('a_saveRoster', { rows }); toast(msg || '저장했습니다.'); draw(); return true; } catch (e) { return false; }
   };
-  $('#rfG').onchange = drawR; $('#rfQ').oninput = drawR;
-  $('#rAdd').onclick = () => { R.unshift({ g: '', c: '', n: '', name: '', st: 'new' }); $('#rfG').value = ''; $('#rfQ').value = ''; dirty = true; drawR(); };
-  $('#rAddT').onclick = () => { R.unshift({ g: '교직원', c: '', n: '', name: '', st: 'new' }); $('#rfG').value = ''; $('#rfQ').value = ''; dirty = true; drawR(); };
-  $('#rSave').onclick = async () => {
-    const keep = R.filter(r => r.st !== 'del' && (r.name || r.c || r.n || (r.g && r.g !== '교직원')));
-    const bad = keep.filter(r => !r.name || (r.g !== '교직원' && (!(+r.g) || !(+r.c) || !(+r.n))));
-    if (bad.length) return toast(`입력이 덜 된 줄이 ${bad.length}개 있습니다. 학생은 학년·반·번호·이름, 교직원은 이름이 필요합니다.`, 4000);
-    const seen = {}, dup = [];
-    keep.filter(r => r.g !== '교직원').forEach(r => { const k = `${+r.g}-${+r.c}-${+r.n}`; if (seen[k]) dup.push(k); seen[k] = 1; });
-    if (dup.length) return toast('학년-반-번호가 겹치는 학생이 있습니다: ' + dup.slice(0, 5).join(', '), 4000);
-    const del = R.filter(r => r.st === 'del').length, chg = R.filter(r => r.st === 'chg' || r.st === 'new').length;
-    if (!await confirmBox(`<h2>명렬 저장</h2><p>수정·추가 ${chg}명, 삭제 ${del}명을 반영하여 모두 ${keep.length}명으로 저장합니다.</p><p class="help">이미 참여한 학생의 기록은 바뀌지 않습니다.</p>`, '저장')) return;
-    try { const r = await api('a_saveRoster', { rows: keep.map(r => [r.g, r.c, r.g === '교직원' ? '' : r.n, r.name]) }); dirty = false; toast(`명렬 ${r.count}명을 저장했습니다.`); renderRoster(); } catch (e) {}
+  const visS = () => STU.filter(r => (!F.g || r.g === +F.g) && (!F.c || r.c === +F.c) && (!F.qs || r.name.includes(F.qs)));
+  const visT = () => STF.filter(r => !F.qt || (r.dept + ' ' + r.name).includes(F.qt));
+
+  const draw = () => {
+    sortS(); sortT();
+    // 보기 필터
+    main.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.v === F.view));
+    $('#pS').classList.toggle('hidden', F.view === 'stf'); $('#pT').classList.toggle('hidden', F.view === 'stu');
+    main.querySelector('.rgrid').classList.toggle('one', F.view !== 'all');
+    // 학년·반 선택지
+    const gs = [...new Set(STU.map(r => r.g))].sort((a, b) => a - b);
+    $('#fG').innerHTML = `<option value="">전체 학년</option>` + gs.map(g => `<option value="${g}" ${+F.g === g ? 'selected' : ''}>${g}학년</option>`).join('');
+    const cs = [...new Set(STU.filter(r => !F.g || r.g === +F.g).map(r => r.c))].sort((a, b) => a - b);
+    $('#fC').innerHTML = `<option value="">전체 반</option>` + cs.map(c => `<option value="${c}" ${+F.c === c ? 'selected' : ''}>${c}반</option>`).join('');
+    const vs = visS(), vt = visT();
+    $('#cS').textContent = (vs.length !== STU.length ? vs.length + ' / ' : '') + STU.length + '명';
+    $('#cT').textContent = (vt.length !== STF.length ? vt.length + ' / ' : '') + STF.length + '명';
+    $('#rCnt').textContent = `전체 ${STU.length + STF.length}명 (학생 ${STU.length}, 교직원 ${STF.length})`;
+    const allS = vs.length && vs.every(r => selS.has(r.id)), allT = vt.length && vt.every(r => selT.has(r.id));
+    setHTML($('#tS'), `<tr><th style="width:34px"><input type="checkbox" id="xS" ${allS ? 'checked' : ''} title="보이는 학생 전체 선택"></th><th>학년</th><th>반</th><th>번호</th><th>이름</th></tr>` +
+      (vs.map(r => `<tr class="${selS.has(r.id) ? 'chg' : ''}"><td><input type="checkbox" data-s="${r.id}" ${selS.has(r.id) ? 'checked' : ''}></td><td>${r.g}</td><td>${r.c}</td><td>${r.n}</td><td><b>${esc(r.name)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="help">해당하는 학생이 없습니다.</td></tr>'));
+    setHTML($('#tT'), `<tr><th style="width:34px"><input type="checkbox" id="xT" ${allT ? 'checked' : ''} title="보이는 교직원 전체 선택"></th><th>구분</th><th>이름</th></tr>` +
+      (vt.map(r => `<tr class="${selT.has(r.id) ? 'chg' : ''}"><td><input type="checkbox" data-t="${r.id}" ${selT.has(r.id) ? 'checked' : ''}></td><td>${esc(r.dept) || '<span class="help">-</span>'}</td><td><b>${esc(r.name)}</b></td></tr>`).join('') || '<tr><td colspan="3" class="help">해당하는 교직원이 없습니다.</td></tr>'));
+    $('#eS').disabled = $('#dS').disabled = !selS.size; $('#sS').textContent = selS.size ? `${selS.size}명 선택` : '';
+    $('#eT').disabled = $('#dT').disabled = !selT.size; $('#sT').textContent = selT.size ? `${selT.size}명 선택` : '';
+    $('#tS').querySelectorAll('[data-s]').forEach(x => x.onchange = () => { x.checked ? selS.add(+x.dataset.s) : selS.delete(+x.dataset.s); draw(); });
+    $('#tT').querySelectorAll('[data-t]').forEach(x => x.onchange = () => { x.checked ? selT.add(+x.dataset.t) : selT.delete(+x.dataset.t); draw(); });
+    $('#xS').onchange = e => { vs.forEach(r => e.target.checked ? selS.add(r.id) : selS.delete(r.id)); draw(); };
+    $('#xT').onchange = e => { vt.forEach(r => e.target.checked ? selT.add(r.id) : selT.delete(r.id)); draw(); };
   };
-  drawR();
-  $('#rDn').onclick = () => downloadXlsx({ '명렬': [['학년', '반', '번호', '이름']].concat(d.rows) }, '명렬.xlsx');
+  // 필터
+  main.querySelectorAll('.seg button').forEach(b => b.onclick = () => { F.view = b.dataset.v; draw(); });
+  $('#fG').onchange = e => { F.g = e.target.value; F.c = ''; draw(); };
+  $('#fC').onchange = e => { F.c = e.target.value; draw(); };
+  $('#fQS').oninput = e => { F.qs = e.target.value.trim(); draw(); };
+  $('#fQT').oninput = e => { F.qt = e.target.value.trim(); draw(); };
+
+  // 학생 추가·수정
+  const dupS = (g, c, n, exceptId) => STU.some(r => r.id !== exceptId && r.g === g && r.c === c && r.n === n);
+  const stuForm = (title, r, multi) => modal(`<h2>${title}</h2>
+    ${multi ? `<div class="help">선택한 ${multi}명에게 같은 값을 넣습니다. <b>비워 둔 칸은 바뀌지 않습니다.</b> (예: 반 이동)</div>` : ''}
+    <div class="g3"><div><label class="f">학년</label><input type="number" min="1" id="fg" value="${multi ? '' : (r.g || '')}"></div>
+    <div><label class="f">반</label><input type="number" min="1" id="fc" value="${multi ? '' : (r.c || '')}"></div>
+    ${multi ? '' : `<div><label class="f">번호</label><input type="number" min="1" id="fn" value="${r.n || ''}"></div>`}</div>
+    ${multi ? '' : `<label class="f">이름</label><input id="fnm" value="${esc(r.name || '')}">`}
+    <div class="row mt" style="justify-content:flex-end"><button class="sec" id="fx">취소</button>${!r.id && !multi ? '<button class="sec" id="fk">저장 후 계속 추가</button>' : ''}<button id="fo">저장</button></div>`);
+  const addStu = () => {
+    const m = stuForm('학생 추가', { g: F.g ? +F.g : '', c: F.c ? +F.c : '' });
+    const go = async keep => {
+      const g = +m.querySelector('#fg').value, c = +m.querySelector('#fc').value, n = +m.querySelector('#fn').value, name = m.querySelector('#fnm').value.replace(/\s+/g, '');
+      if (!g || !c || !n || !name) return toast('학년·반·번호·이름을 모두 입력해 주세요.');
+      if (dupS(g, c, n)) return toast(`${g}-${c}-${n}은(는) 이미 있습니다.`);
+      STU.push({ id: ++uid, g, c, n, name });
+      if (await save(`${g}학년 ${c}반 ${n}번 ${name} 학생을 추가했습니다.`)) {
+        if (keep) { m.querySelector('#fn').value = n + 1; m.querySelector('#fnm').value = ''; m.querySelector('#fnm').focus(); } else m.remove();
+      } else STU.pop();
+    };
+    m.querySelector('#fx').onclick = () => m.remove();
+    m.querySelector('#fo').onclick = () => go(false); m.querySelector('#fk').onclick = () => go(true);
+    setTimeout(() => m.querySelector(F.c ? '#fn' : '#fg').focus(), 50);
+  };
+  const editStu = () => {
+    const list = STU.filter(r => selS.has(r.id)); if (!list.length) return;
+    const one = list.length === 1;
+    const m = stuForm(one ? '학생 수정' : `학생 ${list.length}명 한꺼번에 수정`, one ? list[0] : {}, one ? 0 : list.length);
+    m.querySelector('#fx').onclick = () => m.remove();
+    m.querySelector('#fo').onclick = async () => {
+      const g = +m.querySelector('#fg').value || 0, c = +m.querySelector('#fc').value || 0;
+      const back = list.map(r => Object.assign({}, r));
+      if (one) {
+        const n = +m.querySelector('#fn').value, name = m.querySelector('#fnm').value.replace(/\s+/g, '');
+        if (!g || !c || !n || !name) return toast('학년·반·번호·이름을 모두 입력해 주세요.');
+        if (dupS(g, c, n, list[0].id)) return toast(`${g}-${c}-${n}은(는) 이미 있습니다.`);
+        Object.assign(list[0], { g, c, n, name });
+      } else {
+        if (!g && !c) return toast('바꿀 학년 또는 반을 입력해 주세요.');
+        const clash = list.find(r => dupS(g || r.g, c || r.c, r.n, r.id) || list.some(o => o !== r && (g || o.g) === (g || r.g) && (c || o.c) === (c || r.c) && o.n === r.n));
+        if (clash) return toast('바꾸면 학년-반-번호가 겹치는 학생이 생깁니다. 번호를 먼저 확인해 주세요.', 3500);
+        list.forEach(r => { if (g) r.g = g; if (c) r.c = c; });
+      }
+      if (await save(`${list.length}명을 수정했습니다.`)) { m.remove(); selS.clear(); draw(); } else list.forEach((r, i) => Object.assign(r, back[i]));
+    };
+  };
+  // 교직원 추가·수정
+  const stfForm = (title, r, multi) => modal(`<h2>${title}</h2>
+    ${multi ? `<div class="help">선택한 ${multi}명의 구분을 한꺼번에 바꿉니다.</div>` : '<div class="help">구분(교과·부서)은 동명이인을 가릴 때 씁니다. 비워도 됩니다.</div>'}
+    <label class="f">구분(교과·부서)</label><input id="fd" value="${esc(multi ? '' : (r.dept || ''))}" placeholder="예: 과학, 행정실">
+    ${multi ? '' : `<label class="f">이름</label><input id="fnm" value="${esc(r.name || '')}">`}
+    <div class="row mt" style="justify-content:flex-end"><button class="sec" id="fx">취소</button>${!r.id && !multi ? '<button class="sec" id="fk">저장 후 계속 추가</button>' : ''}<button id="fo">저장</button></div>`);
+  const addStf = () => {
+    const m = stfForm('교직원 추가', {});
+    const go = async keep => {
+      const dept = m.querySelector('#fd').value.trim(), name = m.querySelector('#fnm').value.replace(/\s+/g, '');
+      if (!name) return toast('이름을 입력해 주세요.');
+      if (STF.some(r => r.name === name && r.dept === dept)) return toast('같은 구분·이름의 교직원이 이미 있습니다.');
+      STF.push({ id: ++uid, dept, name });
+      if (await save(`${name} 선생님을 추가했습니다.`)) { if (keep) { m.querySelector('#fnm').value = ''; m.querySelector('#fnm').focus(); } else m.remove(); } else STF.pop();
+    };
+    m.querySelector('#fx').onclick = () => m.remove();
+    m.querySelector('#fo').onclick = () => go(false); m.querySelector('#fk').onclick = () => go(true);
+    setTimeout(() => m.querySelector('#fnm').focus(), 50);
+  };
+  const editStf = () => {
+    const list = STF.filter(r => selT.has(r.id)); if (!list.length) return;
+    const one = list.length === 1;
+    const m = stfForm(one ? '교직원 수정' : `교직원 ${list.length}명 구분 바꾸기`, one ? list[0] : {}, one ? 0 : list.length);
+    m.querySelector('#fx').onclick = () => m.remove();
+    m.querySelector('#fo').onclick = async () => {
+      const dept = m.querySelector('#fd').value.trim(), back = list.map(r => Object.assign({}, r));
+      if (one) { const name = m.querySelector('#fnm').value.replace(/\s+/g, ''); if (!name) return toast('이름을 입력해 주세요.'); Object.assign(list[0], { dept, name }); }
+      else list.forEach(r => r.dept = dept);
+      if (await save(`${list.length}명을 수정했습니다.`)) { m.remove(); selT.clear(); draw(); } else list.forEach((r, i) => Object.assign(r, back[i]));
+    };
+  };
+  // 삭제
+  const del = async (arr, sel, label) => {
+    const list = arr.filter(r => sel.has(r.id)); if (!list.length) return;
+    if (!await confirmBox(`<h2>${label} ${list.length}명 삭제</h2><div class="help" style="max-height:150px;overflow:auto">${list.map(r => esc(r.name)).join(', ')}</div><p>명렬에서 지웁니다. 이미 참여한 기록은 남습니다. 명렬 확인을 켠 게임에는 더 이상 입장할 수 없습니다.</p>`, '삭제', true)) return;
+    const back = arr.slice();
+    for (let i = arr.length - 1; i >= 0; i--) if (sel.has(arr[i].id)) arr.splice(i, 1);
+    if (await save(`${list.length}명을 삭제했습니다.`)) { sel.clear(); draw(); } else { arr.length = 0; back.forEach(x => arr.push(x)); draw(); }
+  };
+  $('#aS').onclick = addStu; $('#eS').onclick = editStu; $('#dS').onclick = () => del(STU, selS, '학생');
+  $('#aT').onclick = addStf; $('#eT').onclick = editStf; $('#dT').onclick = () => del(STF, selT, '교직원');
+  $('#rDn').onclick = () => downloadXlsx({ '명렬': [['학년', '반', '번호', '이름']].concat(sortS().map(r => [r.g, r.c, r.n, r.name])).concat(sortT().map(r => ['교직원', r.dept, '', r.name])) }, '명렬.xlsx');
   $('#rUp').onclick = async () => {
     const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
     const sh = await readSheet(f); const rows = dataRows(sh['명렬'] || sh.__first).map(r => r.slice(0, 4));
     const staffRow = r => /교직원|교사|직원/.test(String(r[0])) || +r[0] === 9;
     const ok = rows.filter(r => String(r[3]).trim() && (staffRow(r) || (+r[0] && +r[1] && +r[2])));
     if (!ok.length) return toast('명렬을 읽지 못했습니다. 학년 | 반 | 번호 | 이름 순서인지 확인해 주세요.');
-    if (!await confirmBox(`<h2>명렬 바꾸기</h2><p>${ok.length}명을 읽었습니다${rows.length - ok.length ? ` (형식이 맞지 않는 ${rows.length - ok.length}행 제외)` : ''}. 기존 명렬을 바꿀까요?</p>`, '바꾸기')) return;
+    if (!await confirmBox(`<h2>명렬 전체 바꾸기</h2><p>${ok.length}명을 읽었습니다${rows.length - ok.length ? ` (형식이 맞지 않는 ${rows.length - ok.length}행 제외)` : ''}.<br><b>지금 명렬을 모두 지우고</b> 이 파일 내용으로 바꿀까요?</p><p class="help">교직원은 학년 칸에 '교직원', 반 칸에 구분, 번호는 비워 둡니다.</p>`, '바꾸기', true)) return;
     const r = await api('a_saveRoster', { rows: ok }); toast(`명렬 ${r.count}명을 저장했습니다.`); renderRoster();
   };
+  draw();
 }
 
 async function renderTeachers() {
