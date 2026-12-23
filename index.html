@@ -491,6 +491,9 @@ function renderIntro(errMsg) {
     ${footer()}`;
   const saved = LS.get('tc_lastinfo', null);
   if (saved) { $('#fGrade').value = saved.grade; $('#fCls').value = saved.cls; $('#fNum').value = saved.num; $('#fName').value = saved.name; }
+  // [다시 도전하기]로 돌아온 경우 앞서 입력한 정보를 채워 둠(교직원 이름 뒤의 구분은 뗌)
+  let rw = null; try { rw = JSON.parse(sessionStorage.getItem('retryWho') || 'null'); sessionStorage.removeItem('retryWho'); } catch (e) {}
+  if (rw) { $('#fGrade').value = String(rw.grade); $('#fCls').value = rw.grade === 9 ? '' : String(rw.cls); $('#fNum').value = rw.grade === 9 ? '' : String(rw.num); $('#fName').value = String(rw.name).replace(/\(.*\)$/, ''); }
   // 교직원을 고르면 반·번호 칸을 숨기고 이름만 입력
   const toggleStaff = () => document.querySelectorAll('.stu').forEach(x => x.classList.toggle('hidden', $('#fGrade').value === '9'));
   $('#fGrade').onchange = toggleStaff; toggleStaff();
@@ -1062,7 +1065,7 @@ async function finishRun() {
   while (true) {
     try {
       const r = await api('finish', { pid: S.sess.pid, token: S.sess.token, events: S.queue }, { tries: 3 });
-      S.queue = []; S.finished = true; S.sess.status = 'done'; S.sess.shared = r.shared; S.sess.reuse = r.reuse; save();
+      S.queue = []; S.finished = true; S.sess.status = 'done'; S.sess.shared = r.shared; S.sess.reuse = r.reuse; S.sess.retryLeft = r.retryLeft || 0; save();
       return renderDone(true);
     } catch (e) {
       if (e.code === 'VOID') return voided(e.message);
@@ -1086,8 +1089,11 @@ function renderDone(fresh) {
       <div>탐험에 참여해 주셔서 고맙습니다.</div>
     </div>
     <div id="sv"></div>
+    ${s && s.retryLeft ? `<button class="btn gold" id="dRetry">🔁 다시 도전하기${s.retryLeft > 0 ? ` (남은 기회 ${s.retryLeft}회)` : ''}</button>` : ''}
     ${s && (s.shared || s.reuse) ? '<button class="btn" id="dNext">이 기기로 다른 사람 참여하기</button>' : ''}
     ${footer()}`;
+  const rt = $('#dRetry');
+  if (rt) rt.onclick = () => { const who = { grade: s.grade, cls: s.cls, num: s.num, name: s.name }; clearLocal(); try { sessionStorage.setItem('retryWho', JSON.stringify(who)); } catch (e) {} location.href = location.pathname + '?g=' + encodeURIComponent(GAME_ID); };
   const next = $('#dNext');
   if (next) next.onclick = () => { clearLocal(); location.href = location.pathname + '?g=' + encodeURIComponent(GAME_ID); };
   if (fresh && S.game.survey && S.game.survey.length) renderSurvey();

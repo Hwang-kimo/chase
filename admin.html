@@ -363,7 +363,7 @@ async function deleteGames(ids, list) {
  * ===================================================================== */
 const G = { data: null, tab: 'set' };
 const DEF = {
-  start: '', end: '', open: true, rehearsal: false, siteCode: true, scatter: true, rosterCheck: true, deviceReuse: false, prizeCount: 30, minViewSec: 30, evalCap: true, evalCapSec: 180,
+  start: '', end: '', open: true, rehearsal: false, siteCode: true, scatter: true, rosterCheck: true, deviceReuse: false, retry: false, retryMax: 2, retryRank: 'first', prizeCount: 30, minViewSec: 30, evalCap: true, evalCapSec: 180,
   criteria: [{ name: '창의성', desc: '새롭고 독창적인 아이디어가 담겨 있나요?' }, { name: '유용성', desc: '공부나 학교생활에 실제로 도움이 되나요?' }, { name: '완성도', desc: '오류 없이 잘 작동하고, 보기 좋고 쓰기 편한가요?' }],
   survey: ['오늘 활동은 즐거웠나요?', '친구들의 작품을 보며 새롭게 배운 점이 있었나요?'],
   privacy: '수집 항목: 학년, 반, 번호, 이름\n수집 목적: 활동 참여 확인, 기록 관리, 시상\n보유 기간: 활동 종료 후 30일 이내 파기', notice: ''
@@ -410,6 +410,9 @@ function tabSettings() {
       ${chk('sCode', s.siteCode, '현장 확인 코드 사용', '구역에 들어갈 때 그 장소에 붙여 둔 코드를 입력해야 합니다.')}
       ${chk('sScatter', s.scatter, '혼잡 분산(학생마다 추천 순서 다르게)', '구역·작품 방문 순서를 학생마다 다르게 보여 줍니다.')}
       ${chk('sReuse', s.deviceReuse, '같은 기기로 다른 사람 재참여 허용', '켜면 한 사람이 기록을 제출한 휴대폰으로 다른 사람이 이어서 참여할 수 있습니다(제출 화면에 [이 기기로 다른 사람 참여하기] 버튼 표시). 끄면 개인 기기 1대당 1명만 참여합니다. 어느 쪽이든 같은 사람의 중복 참여는 막습니다.')}
+      ${chk('sRetry', s.retry, '같은 사람 재참여(다시 도전) 허용', '켜면 기록을 제출한 사람이 제출 화면의 [다시 도전하기]로 처음부터 다시 참여할 수 있습니다. 끄면 1인 1회만 참여합니다.')}
+      <div class="g3" id="retryOpt"><div><label class="f">1인 최대 참여 횟수(0 = 제한 없음)</label><input type="number" min="0" id="sRetryMax" value="${s.retryMax ?? 2}"></div>
+        <div><label class="f">순위에 쓰는 기록</label><select id="sRetryRank"><option value="first" ${s.retryRank !== 'best' ? 'selected' : ''}>첫 번째 기록(공정성 우선)</option><option value="best" ${s.retryRank === 'best' ? 'selected' : ''}>가장 좋은 기록</option></select></div></div>
       ${chk('sRoster', s.rosterCheck, '명렬 확인', '등록된 명렬과 학년·반·번호·이름이 일치해야 입장할 수 있습니다(명렬이 비어 있으면 확인하지 않음).')}
       <div class="g3"><div><label class="f">상품 인원(명)</label><input type="number" min="0" id="sPrize" value="${s.prizeCount}"></div>
       <div class="hidden"><label class="f">작품 최소 체험 시간(초)</label><input type="number" min="0" id="sMin" value="${s.minViewSec}"></div>
@@ -437,10 +440,12 @@ function tabSettings() {
   $('#addCrit').onclick = () => { if (crit.length >= 6) return toast('최대 6개까지 넣을 수 있습니다.'); crit.push({ name: '', desc: '' }); drawCrit(); };
   $('#tab').querySelectorAll('input,select,textarea').forEach(x => x.addEventListener('input', () => dirty = true));
   const cp = $('#cpy'); if (cp) cp.onclick = () => { navigator.clipboard.writeText($('#lnk').value); toast('복사했습니다.'); };
+  const ro = () => $('#retryOpt').classList.toggle('hidden', !$('#sRetry').checked);
+  $('#sRetry').addEventListener('change', ro); ro();
   $('#sSave').onclick = async () => {
     const settings = {
       start: $('#sStart').value, end: $('#sEnd').value, notice: $('#sNotice').value, open: $('#sOpen').checked, rehearsal: $('#sReh').checked,
-      siteCode: $('#sCode').checked, scatter: $('#sScatter').checked, rosterCheck: $('#sRoster').checked, deviceReuse: $('#sReuse').checked,
+      siteCode: $('#sCode').checked, scatter: $('#sScatter').checked, rosterCheck: $('#sRoster').checked, deviceReuse: $('#sReuse').checked, retry: $('#sRetry').checked, retryMax: Math.max(0, +$('#sRetryMax').value || 0), retryRank: $('#sRetryRank').value,
       prizeCount: +$('#sPrize').value || 0, minViewSec: +$('#sMin').value || 0, evalCap: $('#sCap').checked, evalCapSec: +$('#sCapS').value || 0,
       criteria: crit.filter(c => c.name.trim()), survey: [...document.querySelectorAll('.sv')].map(x => x.value.trim()).filter(Boolean), privacy: $('#sPriv').value
     };
@@ -860,7 +865,7 @@ async function drawDash(el, gid, owner) {
         ${alerts.map(a => `<tr><td>${esc(a.zone)}</td><td><b>${esc(a.display)}</b></td><td>${a.solved}</td><td>${a.wpp}</td><td>${a.hr}%</td><td class="warn">${a.why}</td></tr>`).join('')}</table>
         <div class="help mt">정답 입력 실수(띄어쓰기 외 표기 차이, 빠진 유사 답)나 문제 오류가 없는지 [② 구역·카드]에서 확인하세요. 고친 정답은 학생이 화면을 새로고침하면 반영됩니다.</div></div>` : ''}
       <div class="g3 mt" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-        <div class="tile"><b>${c.joined}</b><span>참여</span></div><div class="tile"><b>${c.active}</b><span>진행 중</span></div>
+        <div class="tile"><b>${c.joined}</b><span>참여(사람)${c.attempts > c.joined ? ` · 도전 ${c.attempts}회` : ''}</span></div><div class="tile"><b>${c.active}</b><span>진행 중</span></div>
         <div class="tile"><b style="color:var(--ok)">${c.done}</b><span>완주</span></div><div class="tile"><b>${c.quit}</b><span>중도 종료</span></div>
         <div class="tile"><b style="color:var(--bad)">${c.voided}</b><span>무효</span></div><div class="tile"><b>${c.rehearsal}</b><span>시범 기록</span></div></div>
       <div class="box"><h2>구역별 진행</h2>${d.zones.map(z => `<div class="row" style="margin:6px 0"><span style="width:220px">${esc(z.name)}</span><div class="bar" style="flex:1"><i style="width:${z.assigned ? Math.round(z.done / z.assigned * 100) : 0}%"></i></div><span style="width:90px" class="right">${z.done}/${z.assigned}</span></div>`).join('') || '<div class="help">구역이 없습니다.</div>'}</div>
@@ -872,7 +877,7 @@ async function drawDash(el, gid, owner) {
           <span class="help">초기화: 기록을 완전히 지워 그 학생과 그 기기로 처음부터 다시 참여할 수 있게 합니다(시험·실수 처리용).</span></div>
         ${pend ? `<div class="row mt"><button class="mini" id="dFin">✅ 다 풀고 미제출 ${pend}명 일괄 제출</button><span class="help">카드를 모두 맞혔으나 제출되지 않은 참가자를 제출 처리합니다. 완료 시각은 마지막 정답을 맞힌 시각입니다.</span></div>` : ''}` : ''}
         <div class="scroll mt"><table><tr>${owner ? '<th></th>' : ''}<th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>기록 시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
-        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${lab(p)}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
+        ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${lab(p)}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}${p.attempt > 1 ? ` <span class="pill blue">${p.attempt}회차</span>` : ''}</td><td>${stKo(p)}</td>
           <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${p.firstAt ? fmtTime(p.firstAt) : '<span class="help">구역 입장 전</span>'}</td><td>${ago(p.lastSeen)}</td>
           <td><span class="code">${esc(p.device)}</span>${p.shared ? ' <span class="pill blue">공용</span>' : ''}</td>
           <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${lab(p)} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
@@ -931,7 +936,7 @@ async function tabResults() {
   $('#tab').innerHTML = `
     <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">학생 ${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span></h2>
       <button class="sec" id="rPr">보이는 명단 인쇄</button><button class="sec" id="rDlv">보이는 명단 엑셀</button><button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
-      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간(서버 시각 기준). 시범·무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 '마감 후'로 따로 표시됩니다. '학급 순위'는 마감 전 완주자 중 그 학급 안의 순위입니다.</div>
+      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간(서버 시각 기준). 시범·무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 '마감 후'로 따로 표시됩니다. '학급 순위'는 마감 전 완주자 중 그 학급 안의 순위입니다.${d.retry ? ` <b>재참여 허용 중: 한 사람당 ${d.retryRank === 'best' ? '가장 좋은 기록' : '첫 번째 기록'}으로 순위를 매깁니다.</b>` : ''}</div>
       <div class="row mt">
         <span class="seg" id="rView"><button data-v="rank">전체 순위</button><button data-v="class">학급별 보기</button></span>
         <select id="rG" style="width:auto"><option value="">학년 전체</option>${grades.map(g => `<option value="${g}">${g}학년</option>`).join('')}</select>
@@ -953,8 +958,8 @@ async function tabResults() {
     (!F.g || r.grade === +F.g) && (!F.c || r.cls === +F.c) &&
     (F.prize === 'all' || (F.prize === 'elig' && r.eligible) || (F.prize === 'given' && r.prize) || (F.prize === 'notgiven' && r.eligible && !r.prize)) &&
     (!F.q || (r.name + ' ' + lbl(r)).replace(/\s/g, '').includes(F.q.replace(/\s/g, ''))));
-  const head = '<tr><th>전체 순위</th><th>학급 순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>기록 시작</th><th>완주 시각</th><th>상품 지급</th></tr>';
-  const row = r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.clsRank || '-'}</td><td>${lbl(r)}</td><td>${esc(r.name)}</td>
+  const head = '<tr><th>전체 순위</th><th>학급 순위</th><th>학년-반-번호</th><th>이름</th>' + (d.retry ? '<th>도전</th>' : '') + '<th>기록</th><th>기록 시작</th><th>완주 시각</th><th>상품 지급</th></tr>';
+  const row = r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.clsRank || '-'}</td><td>${lbl(r)}</td><td>${esc(r.name)}</td>${d.retry ? `<td>${r.tries}회</td>` : ''}
       <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtTime(r.firstAt || r.startAt)}</td><td>${fmtTime(r.finishAt)}</td>
       <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`;
   const groups = list => {
@@ -999,8 +1004,8 @@ async function tabResults() {
   $('#tab').querySelectorAll('[data-ex]').forEach(x => x.onchange = async () => { try { await api('a_toggleEval', { gameId: gid, pid: x.dataset.ex, workNo: x.dataset.no, excluded: x.checked }); } catch (e) { x.checked = !x.checked; } });
 
   const cond = () => [F.g ? F.g + '학년' : '', F.c ? F.c + '반' : '', { elig: '상품 대상만', given: '지급 완료', notgiven: '상품 대상 중 미지급' }[F.prize] || '', F.q ? `검색 '${F.q}'` : ''].filter(Boolean).join(' · ') || '전체';
-  const rowsX = list => [['전체 순위', '학급 순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '기록 시작(첫 구역 입장)', '완주 시각', '상품 대상', '상품 지급']]
-    .concat(list.map(r => [r.rank || '마감 후', r.clsRank || '', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), new Date(r.firstAt || r.startAt).toLocaleString('ko-KR'), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
+  const rowsX = list => [['전체 순위', '학급 순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '기록 시작(첫 구역 입장)', '완주 시각', '상품 대상', '상품 지급', '도전 횟수']]
+    .concat(list.map(r => [r.rank || '마감 후', r.clsRank || '', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), new Date(r.firstAt || r.startAt).toLocaleString('ko-KR'), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '', r.tries || 1]));
   $('#rDlv').onclick = () => {
     const v = visible(), sheets = { '완주자(보이는 명단)': rowsX(v) };
     if (F.view === 'class') groups(v).forEach(gp => sheets[`${gp.g}-${gp.c}반`] = rowsX(gp.rows));
