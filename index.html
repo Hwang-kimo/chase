@@ -596,7 +596,7 @@ function renderHub() {
     <div class="me">${meLabel(s)}</div>
     <div class="prog"><i style="width:${pct}%"></i></div>
     <div class="sub">숨은 카드 ${k.cd} / ${k.ct}${k.wt ? ` · 작품 평가 ${k.wd} / ${k.wt}` : ''}</div>
-    ${allDone ? `<div class="box center"><div class="big-emoji">🎉</div><h2>모든 미션을 마쳤어요!</h2><div>아래 버튼을 눌러 기록을 제출하세요.</div><button class="btn gold" id="hFinish">기록 제출하기</button></div>` : ''}
+    ${allDone ? `<div class="box center"><div class="big-emoji">🎉</div><h2>모든 미션을 마쳤어요!</h2><div>기록을 자동으로 제출하고 있습니다. 화면을 닫지 말고 잠시 기다려 주세요.</div><button class="btn gold" id="hFinish">기록 제출하기</button></div>` : ''}
     ${s.firstAt ? '' : '<div class="safety">⏱️ 아직 기록이 시작되지 않았습니다. <b>첫 번째 구역에 들어가는 순간</b>부터 시간을 잽니다.</div>'}
     <div class="safety">🚶 걸을 때는 휴대폰을 내리고, 멈춰 선 뒤 둘러보세요. 계단에서는 화면을 보지 마세요.</div>
     <div class="box"><h2>🗺️ 탐험 구역</h2><div class="sub">구역을 골라 들어가세요. ${S.game.scatter ? '번호는 나에게 추천하는 순서입니다(사람이 몰리지 않게 학생마다 다릅니다).' : ''}</div>${zones}</div>
@@ -606,7 +606,7 @@ function renderHub() {
     ${footer()}`;
   app.querySelectorAll('[data-z]').forEach(b => b.onclick = () => enterZone(b.dataset.z));
   const sc = $('#hScan'); if (sc) sc.onclick = openScanner;
-  const fi = $('#hFinish'); if (fi) fi.onclick = finish;
+  const fi = $('#hFinish'); if (fi) { fi.onclick = finish; setTimeout(finish, 300); } // 자동 제출
   $('#hBook').onclick = openBook;
   const q = $('#hQuit'); if (q) q.onclick = quitShared;
   updateNet();
@@ -878,7 +878,11 @@ function openQuiz(c) {
       save(); flush(false); m.remove();
       if (navigator.vibrate) navigator.vibrate(80);
       toast('🎉 정답! 도감에 담았어요');
-      if (EX.on) {
+      const k = counts();
+      if (k.cd === k.ct && k.wd === k.wt) {
+        // 마지막 카드까지 맞히면 버튼을 누르지 않아도 바로 기록 제출
+        setTimeout(() => { toast('🎉 모든 미션 완료! 기록을 제출합니다', 2000); setTimeout(() => { closeExplore(); renderHub(); }, 1200); }, 700);
+      } else if (EX.on) {
         updateExTip();
         if (cardsOf(EX.zone.zoneId).every(x => solved(x.cardId))) setTimeout(() => { toast('이 구역의 카드를 모두 찾았어요!', 2000); setTimeout(() => { closeExplore(); renderHub(); }, 1600); }, 900);
       }
@@ -1046,13 +1050,19 @@ async function cancelEval(silent) {
 /* =====================================================================
  *  완주 · 만족도 · 공용 기기
  * ===================================================================== */
+let finishing = false;
 async function finish() {
+  if (finishing || S.finished) return;
+  finishing = true;
+  try { return await finishRun(); } finally { finishing = false; }
+}
+async function finishRun() {
   const b = $('#hFinish'); if (b) { b.disabled = true; b.textContent = '제출하고 있습니다…'; }
   let tries = 0;
   while (true) {
     try {
       const r = await api('finish', { pid: S.sess.pid, token: S.sess.token, events: S.queue }, { tries: 3 });
-      S.queue = []; S.finished = true; S.sess.status = 'done'; S.sess.shared = r.shared; save();
+      S.queue = []; S.finished = true; S.sess.status = 'done'; S.sess.shared = r.shared; S.sess.reuse = r.reuse; save();
       return renderDone(true);
     } catch (e) {
       if (e.code === 'VOID') return voided(e.message);
@@ -1076,7 +1086,7 @@ function renderDone(fresh) {
       <div>탐험에 참여해 주셔서 고맙습니다.</div>
     </div>
     <div id="sv"></div>
-    ${s && s.shared ? '<button class="btn" id="dNext">다음 학생에게 넘기기</button>' : ''}
+    ${s && (s.shared || s.reuse) ? '<button class="btn" id="dNext">이 기기로 다른 사람 참여하기</button>' : ''}
     ${footer()}`;
   const next = $('#dNext');
   if (next) next.onclick = () => { clearLocal(); location.href = location.pathname + '?g=' + encodeURIComponent(GAME_ID); };

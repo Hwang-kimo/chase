@@ -363,7 +363,7 @@ async function deleteGames(ids, list) {
  * ===================================================================== */
 const G = { data: null, tab: 'set' };
 const DEF = {
-  start: '', end: '', open: true, rehearsal: false, siteCode: true, scatter: true, rosterCheck: true, prizeCount: 30, minViewSec: 30, evalCap: true, evalCapSec: 180,
+  start: '', end: '', open: true, rehearsal: false, siteCode: true, scatter: true, rosterCheck: true, deviceReuse: false, prizeCount: 30, minViewSec: 30, evalCap: true, evalCapSec: 180,
   criteria: [{ name: '창의성', desc: '새롭고 독창적인 아이디어가 담겨 있나요?' }, { name: '유용성', desc: '공부나 학교생활에 실제로 도움이 되나요?' }, { name: '완성도', desc: '오류 없이 잘 작동하고, 보기 좋고 쓰기 편한가요?' }],
   survey: ['오늘 활동은 즐거웠나요?', '친구들의 작품을 보며 새롭게 배운 점이 있었나요?'],
   privacy: '수집 항목: 학년, 반, 번호, 이름\n수집 목적: 활동 참여 확인, 기록 관리, 시상\n보유 기간: 활동 종료 후 30일 이내 파기', notice: ''
@@ -409,6 +409,7 @@ function tabSettings() {
       ${chk('sReh', s.rehearsal, '시범 운영 모드', '켜 두면 기간과 관계없이 참여할 수 있고, 기록은 [⑧ 시범·데이터]에서 한꺼번에 지울 수 있습니다. 본 행사 전에 반드시 끄세요.')}
       ${chk('sCode', s.siteCode, '현장 확인 코드 사용', '구역에 들어갈 때 그 장소에 붙여 둔 코드를 입력해야 합니다.')}
       ${chk('sScatter', s.scatter, '혼잡 분산(학생마다 추천 순서 다르게)', '구역·작품 방문 순서를 학생마다 다르게 보여 줍니다.')}
+      ${chk('sReuse', s.deviceReuse, '같은 기기로 다른 사람 재참여 허용', '켜면 한 사람이 기록을 제출한 휴대폰으로 다른 사람이 이어서 참여할 수 있습니다(제출 화면에 [이 기기로 다른 사람 참여하기] 버튼 표시). 끄면 개인 기기 1대당 1명만 참여합니다. 어느 쪽이든 같은 사람의 중복 참여는 막습니다.')}
       ${chk('sRoster', s.rosterCheck, '명렬 확인', '등록된 명렬과 학년·반·번호·이름이 일치해야 입장할 수 있습니다(명렬이 비어 있으면 확인하지 않음).')}
       <div class="g3"><div><label class="f">상품 인원(명)</label><input type="number" min="0" id="sPrize" value="${s.prizeCount}"></div>
       <div class="hidden"><label class="f">작품 최소 체험 시간(초)</label><input type="number" min="0" id="sMin" value="${s.minViewSec}"></div>
@@ -439,7 +440,7 @@ function tabSettings() {
   $('#sSave').onclick = async () => {
     const settings = {
       start: $('#sStart').value, end: $('#sEnd').value, notice: $('#sNotice').value, open: $('#sOpen').checked, rehearsal: $('#sReh').checked,
-      siteCode: $('#sCode').checked, scatter: $('#sScatter').checked, rosterCheck: $('#sRoster').checked,
+      siteCode: $('#sCode').checked, scatter: $('#sScatter').checked, rosterCheck: $('#sRoster').checked, deviceReuse: $('#sReuse').checked,
       prizeCount: +$('#sPrize').value || 0, minViewSec: +$('#sMin').value || 0, evalCap: $('#sCap').checked, evalCapSec: +$('#sCapS').value || 0,
       criteria: crit.filter(c => c.name.trim()), survey: [...document.querySelectorAll('.sv')].map(x => x.value.trim()).filter(Boolean), privacy: $('#sPriv').value
     };
@@ -847,9 +848,10 @@ async function drawDash(el, gid, owner) {
       try { const st = await api('a_stats', { gameId: gid }, true); alerts = cardAlerts(st.cards); } catch (e) {}
     }
     const c = d.counts;
+    const pend = d.parts.filter(p => p.status === 'active' && p.cardsTotal && p.cardsDone >= p.cardsTotal).length;
     const rows = d.parts.filter(p => (st === 'all' || p.status === st || (st === 'reh' && p.rehearsal)) && (!filter || (`${lab(p)} ${p.name}`).includes(filter)))
       .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
-    const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.evaluating ? '<span class="pill blue">작품 평가 중</span>' : '<span class="pill gold">진행 중</span>');
+    const stKo = p => p.status === 'void' ? '<span class="pill">무효</span>' : p.status === 'done' ? `<span class="pill ok">완주${p.afterClose ? '(마감 후)' : ''}</span>` : p.status === 'quit' ? '<span class="pill">중도 종료</span>' : (p.cardsTotal && p.cardsDone >= p.cardsTotal ? '<span class="pill bad">다 풀고 미제출</span>' : '<span class="pill gold">진행 중</span>');
     setHTML(el, `
       <div class="row"><span class="help" style="flex:1">${d.rehearsal ? '<span class="pill bad">시범 운영 중</span> ' : ''}${d.open ? '' : '<span class="pill">참여 닫힘</span> '}${paused ? '<b class="warn">자동 새로고침 멈춤</b>' : picked.size ? '<b>학생을 고르는 동안 자동 새로고침을 잠시 멈춥니다</b>' : '15초마다 자동 새로고침'} · 마지막 갱신 ${fmtTime(Date.now())}</span>
         <button class="sec mini" id="dPause">${paused ? '▶ 자동 새로고침 켜기' : '⏸ 자동 새로고침 멈춤'}</button><button class="sec mini" id="dBig">📺 대형 화면</button><button class="sec mini" id="dRef">지금 새로고침</button></div>
@@ -867,7 +869,8 @@ async function drawDash(el, gid, owner) {
         <input id="dQ" placeholder="학년-반-번호·교직원·이름 검색" style="width:240px" value="${esc(filter)}"></div>
         ${owner ? `<div class="row mt"><label class="sw" style="margin:0"><input type="checkbox" id="rAll"> 보이는 학생 전체 선택</label>
           <button class="danger mini" id="rSel" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}명 기록 초기화</button>
-          <span class="help">초기화: 기록을 완전히 지워 그 학생과 그 기기로 처음부터 다시 참여할 수 있게 합니다(시험·실수 처리용).</span></div>` : ''}
+          <span class="help">초기화: 기록을 완전히 지워 그 학생과 그 기기로 처음부터 다시 참여할 수 있게 합니다(시험·실수 처리용).</span></div>
+        ${pend ? `<div class="row mt"><button class="mini" id="dFin">✅ 다 풀고 미제출 ${pend}명 일괄 제출</button><span class="help">카드를 모두 맞혔으나 제출되지 않은 참가자를 제출 처리합니다. 완료 시각은 마지막 정답을 맞힌 시각입니다.</span></div>` : ''}` : ''}
         <div class="scroll mt"><table><tr>${owner ? '<th></th>' : ''}<th>학년-반-번호</th><th>이름</th><th>상태</th><th>카드</th><th>작품</th><th>기록 시작</th><th>마지막 활동</th><th>기기</th><th></th></tr>
         ${rows.map(p => `<tr class="${p.status === 'void' ? 'void' : ''}">${owner ? `<td><input type="checkbox" data-rp="${p.pid}" ${picked.has(p.pid) ? 'checked' : ''}></td>` : ''}<td>${lab(p)}</td><td>${esc(p.name)}${p.rehearsal ? ' <span class="pill bad">시범</span>' : ''}</td><td>${stKo(p)}</td>
           <td>${p.cardsDone}/${p.cardsTotal}</td><td>${p.evalsDone}/${p.evalsTotal}</td><td>${p.firstAt ? fmtTime(p.firstAt) : '<span class="help">구역 입장 전</span>'}</td><td>${ago(p.lastSeen)}</td>
@@ -875,6 +878,10 @@ async function drawDash(el, gid, owner) {
           <td>${p.status === 'void' ? `<span class="help" title="${esc(p.voidReason)}">사유 보기</span>` : `<button class="mini danger" data-void="${p.pid}" data-who="${lab(p)} ${esc(p.name)}">무효</button>`}${owner ? ` <button class="mini sec" data-reset="${p.pid}">초기화</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${owner ? 10 : 9}" class="help">해당하는 참가자가 없습니다.</td></tr>`}
         </table></div></div>`);
     $('#dRef').onclick = load;
+    const fb = $('#dFin'); if (fb) fb.onclick = async () => {
+      if (!await confirmBox(`<h2>미제출 ${pend}명 일괄 제출</h2><p>카드를 모두 맞힌 참가자를 제출 처리합니다.<br>기록은 <b>첫 구역 입장 ~ 마지막 정답 시각</b>으로 계산됩니다.</p>`, '제출 처리')) return;
+      try { const r = await api('a_finishPending', { gameId: gid }); toast(`${r.finished}명을 제출 처리했습니다.`); load(); } catch (e) {}
+    };
     $('#dPause').onclick = () => { paused = !paused; load(); };
     $('#dBig').onclick = () => bigScreen(gid);
     $('#dSt').value = st; $('#dSt').onchange = e => { st = e.target.value; load(); };
