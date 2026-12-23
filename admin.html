@@ -923,32 +923,101 @@ async function tabResults() {
   const gid = G.data.game.gameId;
   $('#tab').innerHTML = '<div class="box">불러오는 중…</div>';
   const d = await api('a_results', { gameId: gid });
+  // 학급 내 순위(마감 전 완주자 기준)
+  const cr = {};
+  d.list.forEach(r => { if (!r.rank) return; const k = r.grade + '-' + r.cls; cr[k] = (cr[k] || 0) + 1; r.clsRank = cr[k]; });
+  const grades = [...new Set(d.list.map(r => r.grade))].sort((x, y) => x - y);
+  const F = { g: '', c: '', q: '', prize: 'all', view: 'rank', sq: '' };   // 필터 상태
   $('#tab').innerHTML = `
-    <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span> <span class="pill">학생</span></h2>
-      <button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
-      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간(서버 시각 기준). 시범 기록과 무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 아래쪽에 '마감 후'로 따로 표시됩니다.</div>
-      <div class="scroll mt"><table><tr><th>순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>평가 제외</th><th>기록 시작</th><th>완주 시각</th><th>상품 지급</th></tr>
-      ${d.list.map(r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.grade}-${r.cls}-${r.num}</td><td>${esc(r.name)}</td>
-        <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.firstAt || r.startAt)}</td><td>${fmtTime(r.finishAt)}</td>
-        <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`).join('') || '<tr><td colspan="8" class="help">아직 완주자가 없습니다.</td></tr>'}
-      </table></div></div>
-    <div class="box"><h2>교직원 완주자 <span class="pill">${d.staffList.length}명</span></h2>
+    <div class="box"><div class="row"><h2 style="flex:1">완주자 명단 <span class="pill">학생 ${d.list.length}명</span> <span class="pill gold">상품 대상 상위 ${d.prizeCount}명</span></h2>
+      <button class="sec" id="rPr">보이는 명단 인쇄</button><button class="sec" id="rDlv">보이는 명단 엑셀</button><button class="sec" id="rDl">원자료 엑셀 내려받기</button></div>
+      <div class="help">기록 = <b>첫 구역 입장(첫 현장 확인 코드 입력)</b>부터 완주까지의 시간(서버 시각 기준). 시범·무효 기록은 제외됩니다. 활동 종료 후 완주한 학생은 '마감 후'로 따로 표시됩니다. '학급 순위'는 마감 전 완주자 중 그 학급 안의 순위입니다.</div>
+      <div class="row mt">
+        <span class="seg" id="rView"><button data-v="rank">전체 순위</button><button data-v="class">학급별 보기</button></span>
+        <select id="rG" style="width:auto"><option value="">학년 전체</option>${grades.map(g => `<option value="${g}">${g}학년</option>`).join('')}</select>
+        <select id="rC" style="width:auto"></select>
+        <select id="rP" style="width:auto"><option value="all">상품 전체</option><option value="elig">상품 대상만</option><option value="given">지급 완료</option><option value="notgiven">상품 대상 중 미지급</option></select>
+        <input id="rQ" placeholder="이름 또는 학년-반-번호 검색" style="width:220px"></div>
+      <div id="rBody" class="mt"></div></div>
+    <div class="box"><div class="row"><h2 style="flex:1">교직원 완주자 <span class="pill">${d.staffList.length}명</span></h2>
+      <input id="sQ" placeholder="이름·구분 검색" style="width:200px"></div>
       <div class="help">교직원은 학생 상품 순위에서 빠지고 이곳에 기록순으로 따로 표시됩니다.</div>
-      <div class="scroll mt"><table><tr><th>순위</th><th>이름</th><th>기록</th><th>평가 제외</th><th>완주 시각</th></tr>
-      ${d.staffList.map(r => `<tr><td>${r.rank || '<span class="pill">마감 후</span>'}</td><td>${esc(r.name)}</td><td><b>${fmtMs(r.netMs)}</b></td><td>${fmtMs(r.evalExMs)}</td><td>${fmtTime(r.finishAt)}</td></tr>`).join('') || '<tr><td colspan="5" class="help">아직 완주한 교직원이 없습니다.</td></tr>'}
-      </table></div></div>
-    <div class="box"><h2>의심 평가 <span class="pill">${d.suspects.length}건</span></h2>
-      <div class="help">모든 항목 1점, 또는 최소 시간만 채우고 같은 점수를 준 평가입니다. [집계 제외]에 체크하면 작품 통계에서 빠집니다(학생 기록에는 영향 없음).</div>
+      <div id="sBody" class="mt"></div></div>
+    ${d.suspects.length ? `<div class="box"><h2>의심 평가 <span class="pill">${d.suspects.length}건</span></h2>
       <div class="scroll mt"><table><tr><th>참가자</th><th>작품</th><th>점수</th><th>체험(초)</th><th>소감</th><th>집계 제외</th></tr>
-      ${''}${d.suspects.map(x => `<tr><td>${esc(x.who)}</td><td>작품 ${x.workNo}</td><td>${esc(x.scores)}</td><td>${x.viewSec}</td><td>${esc(x.comment)}</td><td><input type="checkbox" data-ex="${x.pid}" data-no="${x.workNo}" ${x.excluded ? 'checked' : ''}></td></tr>`).join('') || '<tr><td colspan="6" class="help">없습니다.</td></tr>'}
-      </table></div></div>`;
-  $('#tab').querySelectorAll('[data-prize]').forEach(x => x.onchange = async () => { try { await api('a_prize', { gameId: gid, pid: x.dataset.prize, val: x.checked }); toast(x.checked ? '지급 완료로 표시했습니다.' : '지급 표시를 취소했습니다.'); } catch (e) { x.checked = !x.checked; } });
+      ${d.suspects.map(x => `<tr><td>${esc(x.who)}</td><td>작품 ${x.workNo}</td><td>${esc(x.scores)}</td><td>${x.viewSec}</td><td>${esc(x.comment)}</td><td><input type="checkbox" data-ex="${x.pid}" data-no="${x.workNo}" ${x.excluded ? 'checked' : ''}></td></tr>`).join('')}
+      </table></div></div>` : ''}`;
+
+  const lbl = r => `${r.grade}-${r.cls}-${r.num}`;
+  const visible = () => d.list.filter(r =>
+    (!F.g || r.grade === +F.g) && (!F.c || r.cls === +F.c) &&
+    (F.prize === 'all' || (F.prize === 'elig' && r.eligible) || (F.prize === 'given' && r.prize) || (F.prize === 'notgiven' && r.eligible && !r.prize)) &&
+    (!F.q || (r.name + ' ' + lbl(r)).replace(/\s/g, '').includes(F.q.replace(/\s/g, ''))));
+  const head = '<tr><th>전체 순위</th><th>학급 순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>기록 시작</th><th>완주 시각</th><th>상품 지급</th></tr>';
+  const row = r => `<tr class="${r.eligible ? 'elig' : ''}"><td>${r.rank || '<span class="pill">마감 후</span>'}${r.eligible ? ' 🎁' : ''}</td><td>${r.clsRank || '-'}</td><td>${lbl(r)}</td><td>${esc(r.name)}</td>
+      <td><b>${fmtMs(r.netMs)}</b></td><td>${fmtTime(r.firstAt || r.startAt)}</td><td>${fmtTime(r.finishAt)}</td>
+      <td><label class="sw" style="margin:0"><input type="checkbox" data-prize="${r.pid}" ${r.prize ? 'checked' : ''}> 지급</label></td></tr>`;
+  const groups = list => {
+    const m = {};
+    list.forEach(r => { const k = r.grade + '-' + r.cls; (m[k] = m[k] || { g: r.grade, c: r.cls, rows: [] }).rows.push(r); });
+    return Object.values(m).sort((a, b) => a.g - b.g || a.c - b.c);
+  };
+  const draw = () => {
+    // 반 선택지는 고른 학년에 맞춰 갱신
+    const cs = [...new Set(d.list.filter(r => !F.g || r.grade === +F.g).map(r => r.cls))].sort((x, y) => x - y);
+    if (F.c && !cs.includes(+F.c)) F.c = '';
+    $('#rC').innerHTML = `<option value="">반 전체</option>${cs.map(c => `<option value="${c}">${c}반</option>`).join('')}`;
+    $('#rC').value = F.c;
+    document.querySelectorAll('#rView button').forEach(b => b.classList.toggle('on', b.dataset.v === F.view));
+    const v = visible();
+    const sum = `<div class="help">표시 ${v.length}명 / 학생 완주자 ${d.list.length}명 · 상품 대상 ${v.filter(r => r.eligible).length}명 · 지급 완료 ${v.filter(r => r.prize).length}명</div>`;
+    let html;
+    if (!v.length) html = sum + '<div class="help mt">조건에 맞는 완주자가 없습니다.</div>';
+    else if (F.view === 'class') html = sum + groups(v).map(gp => `<h3 class="mt">${gp.g}학년 ${gp.c}반 <span class="pill">${gp.rows.length}명</span> ${gp.rows.some(r => r.eligible) ? `<span class="pill gold">상품 대상 ${gp.rows.filter(r => r.eligible).length}명</span>` : ''}</h3>
+        <div class="scroll"><table>${head}${gp.rows.map(row).join('')}</table></div>`).join('');
+    else html = sum + `<div class="scroll mt"><table>${head}${v.map(row).join('')}</table></div>`;
+    setHTML($('#rBody'), html);
+    $('#rBody').querySelectorAll('[data-prize]').forEach(x => x.onchange = async () => {
+      const r = d.list.find(q => q.pid === x.dataset.prize);
+      try { await api('a_prize', { gameId: gid, pid: x.dataset.prize, val: x.checked }); r.prize = x.checked; toast(x.checked ? '지급 완료로 표시했습니다.' : '지급 표시를 취소했습니다.'); if (F.prize !== 'all') draw(); }
+      catch (e) { x.checked = !x.checked; }
+    });
+  };
+  const drawStaff = () => {
+    const q = F.sq.replace(/\s/g, '');
+    const v = d.staffList.filter(r => !q || r.name.replace(/\s/g, '').includes(q));
+    setHTML($('#sBody'), `<div class="scroll"><table><tr><th>순위</th><th>이름</th><th>기록</th><th>완주 시각</th></tr>
+      ${v.map(r => `<tr><td>${r.rank || '<span class="pill">마감 후</span>'}</td><td>${esc(r.name)}</td><td><b>${fmtMs(r.netMs)}</b></td><td>${fmtTime(r.finishAt)}</td></tr>`).join('') || `<tr><td colspan="4" class="help">${d.staffList.length ? '조건에 맞는 교직원이 없습니다.' : '아직 완주한 교직원이 없습니다.'}</td></tr>`}</table></div>`);
+  };
+  document.querySelectorAll('#rView button').forEach(b => b.onclick = () => { F.view = b.dataset.v; draw(); });
+  $('#rG').onchange = e => { F.g = e.target.value; draw(); };
+  $('#rC').onchange = e => { F.c = e.target.value; draw(); };
+  $('#rP').onchange = e => { F.prize = e.target.value; draw(); };
+  $('#rQ').oninput = e => { F.q = e.target.value.trim(); draw(); };
+  $('#sQ').oninput = e => { F.sq = e.target.value.trim(); drawStaff(); };
+  draw(); drawStaff();
   $('#tab').querySelectorAll('[data-ex]').forEach(x => x.onchange = async () => { try { await api('a_toggleEval', { gameId: gid, pid: x.dataset.ex, workNo: x.dataset.no, excluded: x.checked }); } catch (e) { x.checked = !x.checked; } });
+
+  const cond = () => [F.g ? F.g + '학년' : '', F.c ? F.c + '반' : '', { elig: '상품 대상만', given: '지급 완료', notgiven: '상품 대상 중 미지급' }[F.prize] || '', F.q ? `검색 '${F.q}'` : ''].filter(Boolean).join(' · ') || '전체';
+  const rowsX = list => [['전체 순위', '학급 순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '기록 시작(첫 구역 입장)', '완주 시각', '상품 대상', '상품 지급']]
+    .concat(list.map(r => [r.rank || '마감 후', r.clsRank || '', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), new Date(r.firstAt || r.startAt).toLocaleString('ko-KR'), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
+  $('#rDlv').onclick = () => {
+    const v = visible(), sheets = { '완주자(보이는 명단)': rowsX(v) };
+    if (F.view === 'class') groups(v).forEach(gp => sheets[`${gp.g}-${gp.c}반`] = rowsX(gp.rows));
+    downloadXlsx(sheets, `${G.data.game.title}_완주자_${cond().replace(/[^\w가-힣]+/g, '_')}.xlsx`);
+  };
+  $('#rPr').onclick = () => {
+    const v = visible();
+    const tb = list => `<table><tr><th>전체 순위</th><th>학급 순위</th><th>학년-반-번호</th><th>이름</th><th>기록</th><th>상품</th><th>수령 확인</th></tr>${list.map(r => `<tr><td>${r.rank || '마감 후'}</td><td>${r.clsRank || '-'}</td><td>${lbl(r)}</td><td>${esc(r.name)}</td><td>${fmtMs(r.netMs)}</td><td>${r.eligible ? '순위 상품' : ''}</td><td></td></tr>`).join('')}</table>`;
+    const body = F.view === 'class'
+      ? groups(v).map(gp => `<div class="pg"><h1>${gp.g}학년 ${gp.c}반 완주자 (${gp.rows.length}명)</h1><div>${esc(G.data.game.title)} · ${new Date().toLocaleString('ko-KR')} 기준</div>${tb(gp.rows)}<div class="mk">${esc(CFG.MAKER || '')}</div></div>`).join('')
+      : `<div class="pg"><h1>완주자 명단 (${v.length}명)</h1><div>${esc(G.data.game.title)} · ${cond()} · ${new Date().toLocaleString('ko-KR')} 기준</div>${tb(v)}<div class="mk">${esc(CFG.MAKER || '')}</div></div>`;
+    printPage('완주자 명단', body, 'table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}th,td{border:1px solid #999;padding:5px 6px;text-align:center}th{background:#eee}.pg{min-height:auto}');
+  };
   $('#rDl').onclick = async () => {
     const e = await api('a_export', { gameId: gid });
-    const rank = [['순위', '학년', '반', '번호', '이름', '기록', '기록(초)', '평가 제외(초)', '기록 시작(첫 구역 입장)', '완주 시각', '상품 대상', '상품 지급']].concat(d.list.map(r => [r.rank || '마감 후', r.grade, r.cls, r.num, r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.firstAt || r.startAt).toLocaleString('ko-KR'), new Date(r.finishAt).toLocaleString('ko-KR'), r.eligible ? '대상' : '', r.prize ? '지급' : '']));
-    const staffRank = [['순위', '이름', '기록', '기록(초)', '평가 제외(초)', '완주 시각']].concat(d.staffList.map(r => [r.rank || '마감 후', r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), Math.round(r.evalExMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR')]));
-    downloadXlsx({ '완주 순위(학생)': rank, '교직원 완주': staffRank, '참가자 전체': e.parts, '작품 평가': e.evals, '만족도': e.survey, '카드 풀이': e.answers }, `${G.data.game.title}_결과.xlsx`);
+    const staffRank = [['순위', '이름', '기록', '기록(초)', '완주 시각']].concat(d.staffList.map(r => [r.rank || '마감 후', r.name, fmtMs(r.netMs), Math.round(r.netMs / 1000), new Date(r.finishAt).toLocaleString('ko-KR')]));
+    downloadXlsx({ '완주 순위(학생)': rowsX(d.list), '교직원 완주': staffRank, '참가자 전체': e.parts, '작품 평가': e.evals, '만족도': e.survey, '카드 풀이': e.answers }, `${G.data.game.title}_결과.xlsx`);
   };
 }
 
